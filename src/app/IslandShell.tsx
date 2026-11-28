@@ -116,6 +116,7 @@ import {
   subscribeNotificationPopup,
   subscribePomodoroTick,
   subscribePrayerUpdated,
+  subscribeScreenShareNotice,
   subscribeSystemTelemetry,
   subscribeTrayToggleExpand,
   subscribeTrayToggleHide,
@@ -181,6 +182,13 @@ export interface IslandShellProps {
   parallaxEnabled?: boolean;
   banglaDigits?: boolean;
   locationOptIn?: boolean;
+  onboardingDone?: boolean;
+  onboardingStep?: number;
+  cityConfirmed?: boolean;
+  cityPromptDismissedUntil?: string | null;
+  coachMarksDone?: boolean;
+  hideFromScreenSharing?: boolean;
+  lastSeenUpdateTag?: string | null;
   chipFocusEnabled?: boolean;
   chipLedgerEnabled?: boolean;
   chipClipboardEnabled?: boolean;
@@ -268,7 +276,9 @@ export function IslandShell({
   glowEnabled = true,
   parallaxEnabled = true,
   banglaDigits = false,
-  locationOptIn = true,
+  locationOptIn = false,
+  onboardingDone = true,
+  cityConfirmed = false,
   chipFocusEnabled = true,
   chipLedgerEnabled = true,
   chipClipboardEnabled = true,
@@ -441,7 +451,7 @@ export function IslandShell({
       mascotEnabled,
       talkLess: lumiTalkLess,
       soundsEnabled: lumiSoundsEnabled && !silentModeOn,
-      inCallOrMic: privacyDevices[1],
+      inCallOrMic: privacyDevices?.[1] ?? false,
       isFullscreen: state === "hidden",
       focusActive: Boolean(focusOn || (pomodoro?.running && pomodoro.phase === "focus")),
       isPrayerWindow: Boolean(
@@ -674,7 +684,7 @@ export function IslandShell({
   useEffect(() => {
     let active = true;
     const poll = () => {
-      void systemPrivacyIndicators().then((res) => active && setPrivacyDevices(res));
+      void systemPrivacyIndicators().then((res) => active && res && setPrivacyDevices(res));
       void systemBatteryStatus().then((b) => active && b && setBatteryState(b));
     };
     poll();
@@ -855,8 +865,12 @@ export function IslandShell({
       return;
     }
     let cancelled = false;
+    const allowWeatherNetwork = onboardingDone || cityConfirmed || locationOptIn;
     void Promise.resolve()
       .then(() => {
+        if (!allowWeatherNetwork) {
+          return null;
+        }
         if (!cancelled) {
           setWeatherLoading(true);
         }
@@ -881,7 +895,7 @@ export function IslandShell({
     return () => {
       cancelled = true;
     };
-  }, [locationOptIn]);
+  }, [locationOptIn, onboardingDone, cityConfirmed]);
 
   useEffect(() => {
     let unlistenFs: (() => void) | undefined;
@@ -1143,6 +1157,35 @@ export function IslandShell({
       unlistenClipPaused?.();
     };
   }, [dispatch, mediaExclusions]);
+
+  useEffect(() => {
+    let unlistenScreenShare: (() => void) | undefined;
+    const screenShareLabel = msg.settings.privacyTab.screenShareNotice;
+    void subscribeScreenShareNotice(() => {
+      setActiveNotification(null);
+      setNotifyExpanded(false);
+      setActiveNowPlaying(null);
+      setActiveHud({
+        kind: "privacy",
+        label: screenShareLabel,
+        value_pct: null,
+        active: true,
+      });
+      dispatch({ type: "NOTIFICATION" });
+      if (hudTimerRef.current !== null) {
+        window.clearTimeout(hudTimerRef.current);
+      }
+      hudTimerRef.current = window.setTimeout(() => {
+        setActiveHud(null);
+        dispatch({ type: "HUD_DISMISS" });
+      }, 2800);
+    }).then((fn) => {
+      unlistenScreenShare = fn;
+    });
+    return () => {
+      unlistenScreenShare?.();
+    };
+  }, [dispatch, msg.settings.privacyTab.screenShareNotice]);
 
   const safePageIndex = Math.min(activePageIndex, Math.max(0, pages.length - 1));
   const activePage = pages[safePageIndex] ?? pages[0];

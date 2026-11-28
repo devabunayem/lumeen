@@ -138,6 +138,13 @@ export function App() {
       parallaxEnabled={settings.parallaxEnabled}
       banglaDigits={settings.banglaDigits}
       locationOptIn={settings.locationOptIn}
+      onboardingDone={settings.onboardingDone}
+      onboardingStep={settings.onboardingStep}
+      cityConfirmed={settings.cityConfirmed}
+      cityPromptDismissedUntil={settings.cityPromptDismissedUntil}
+      coachMarksDone={settings.coachMarksDone}
+      hideFromScreenSharing={settings.hideFromScreenSharing}
+      lastSeenUpdateTag={settings.lastSeenUpdateTag}
       chipFocusEnabled={settings.chipFocusEnabled}
       chipLedgerEnabled={settings.chipLedgerEnabled}
       chipClipboardEnabled={settings.chipClipboardEnabled}

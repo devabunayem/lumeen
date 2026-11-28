@@ -1,9 +1,10 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
-import { BellIcon, SettingsIcon } from "../design/icons";
+import { BellIcon, SettingsIcon, ShieldIcon } from "../design/icons";
 import { getMessages } from "../i18n";
 import {
   calendarHubDeleteAllData,
+  calendarHubOpenExternalUrl,
   closeSettingsWindow,
   type LoadedPlugin,
   type MonitorInfo,
@@ -12,15 +13,25 @@ import {
   notifyGetConfig,
   notifyPushTest,
   notifySetConfig,
+  onboardingSetState,
   pluginsList,
   prayerSetMethod,
+  privacyDeleteAllData,
+  privacyExportLogs,
   settingsGet,
   settingsUpdate,
 } from "../lib/ipc";
 import { DEFAULT_SETTINGS, type LumenSettings } from "./index";
 
 export type SettingsSection =
-  "general" | "appearance" | "pages" | "notifications" | "widgets" | "plugins" | "about";
+  | "general"
+  | "appearance"
+  | "pages"
+  | "notifications"
+  | "widgets"
+  | "plugins"
+  | "privacy"
+  | "about";
 
 interface SidebarItem {
   id: SettingsSection;
@@ -103,15 +114,66 @@ export function SettingsWindow({
     return () => clearTimeout(timer);
   };
 
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [exportPathNotice, setExportPathNotice] = useState<string | null>(null);
+
   const commitNotify = async (next: NotificationPrivacyConfig) => {
     setNotifyCfg(next);
     const saved = await notifySetConfig(next);
     if (saved) {
       setNotifyCfg(saved);
+      setSettings((cur) => ({ ...cur, notificationsEnabled: saved.enabled }));
     }
     setStatusBanner(msg.settings.saved);
     const timer = setTimeout(() => setStatusBanner(null), 2500);
     return () => clearTimeout(timer);
+  };
+
+  const handleExportLogs = async () => {
+    const exportedPath = await privacyExportLogs();
+    if (exportedPath) {
+      setExportPathNotice(exportedPath);
+    } else {
+      setExportPathNotice("Sanitized diagnostics ready locally.");
+    }
+    setStatusBanner(msg.settings.saved);
+    setTimeout(() => setStatusBanner(null), 2500);
+  };
+
+  const handleDeleteAllData = async () => {
+    setDeleteBusy(true);
+    try {
+      const reset = await privacyDeleteAllData();
+      const nextSettings = reset ?? DEFAULT_SETTINGS;
+      setSettings(nextSettings);
+      onSettingsCommitted?.(nextSettings);
+      setNotifyCfg((cur) => ({ ...cur, enabled: false }));
+      setDeleteConfirmOpen(false);
+      setStatusBanner(msg.settings.saved);
+      setTimeout(() => setStatusBanner(null), 2500);
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  const handleReplayOnboarding = async (coachOnly: boolean) => {
+    const next = coachOnly
+      ? ((await onboardingSetState(7, true, false)) ?? {
+          ...settings,
+          onboardingDone: true,
+          coachMarksDone: false,
+        })
+      : ((await onboardingSetState(0, false, false)) ?? {
+          ...settings,
+          onboardingStep: 0,
+          onboardingDone: false,
+          coachMarksDone: false,
+        });
+    setSettings(next);
+    onSettingsCommitted?.(next);
+    setStatusBanner(msg.settings.saved);
+    setTimeout(() => setStatusBanner(null), 2500);
   };
 
   const handleClose = () => {
@@ -253,6 +315,12 @@ export function SettingsWindow({
           <path d="M12 14v8" />
         </svg>
       ),
+    },
+    {
+      id: "privacy",
+      label: msg.settings.sections.privacy || "Privacy",
+      iconBg: "linear-gradient(180deg, #30d158 0%, #248a3d 100%)",
+      icon: (p) => <ShieldIcon size={p.size ?? 14} />,
     },
     {
       id: "about",
@@ -1605,9 +1673,154 @@ export function SettingsWindow({
             </div>
           )}
 
-          {/* 7. ABOUT */}
+          {/* 7. PRIVACY */}
+          {section === "privacy" && (
+            <div className="space-y-6" data-testid="settings-privacy-section">
+              <AppleGroup title={msg.settings.privacyTab.title}>
+                <div className="space-y-4 p-4">
+                  <div className="rounded-xl border border-[#30d158]/30 bg-[#30d158]/10 px-3.5 py-2.5 text-xs text-[#e5e5ea]">
+                    {msg.settings.privacyTab.promise}
+                  </div>
+                  <div className="text-xs font-semibold text-[#98989d]">
+                    {msg.settings.privacyTab.tableTitle}
+                  </div>
+                  <div className="overflow-hidden rounded-xl border border-[#2c2c2e]/70 bg-[#141416]">
+                    <div className="grid grid-cols-12 border-b border-[#2c2c2e]/70 px-3 py-2 text-[11px] font-semibold text-[#8e8e93]">
+                      <div className="col-span-4">{msg.settings.privacyTab.colItem}</div>
+                      <div className="col-span-5">{msg.settings.privacyTab.colWhere}</div>
+                      <div className="col-span-3 text-right">
+                        {msg.settings.privacyTab.colDefault}
+                      </div>
+                    </div>
+                    {[
+                      msg.settings.privacyTab.rows.tasks,
+                      msg.settings.privacyTab.rows.clipboard,
+                      msg.settings.privacyTab.rows.notifications,
+                      msg.settings.privacyTab.rows.location,
+                      msg.settings.privacyTab.rows.calendar,
+                      msg.settings.privacyTab.rows.sounds,
+                    ].map((row) => (
+                      <div
+                        key={row.label}
+                        className="grid grid-cols-12 items-center gap-2 border-b border-[#2c2c2e]/40 px-3 py-2 text-xs last:border-b-0"
+                      >
+                        <div className="col-span-4 font-medium text-white">{row.label}</div>
+                        <div className="col-span-5 text-[#98989d]">{row.where}</div>
+                        <div className="col-span-3 text-right text-[11px] text-[#30d158]">
+                          {row.status}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </AppleGroup>
+
+              <AppleGroup title={msg.settings.privacyTab.protectionGroup}>
+                <div className="divide-y divide-[#2c2c2e]/50">
+                  <AppleRow
+                    label={msg.settings.privacyTab.hideShare}
+                    hint={msg.settings.privacyTab.hideShareHint}
+                  >
+                    <AppleToggle
+                      checked={settings.hideFromScreenSharing}
+                      onChange={(v) => void commit({ ...settings, hideFromScreenSharing: v })}
+                    />
+                  </AppleRow>
+                  <AppleRow
+                    label={msg.settings.privacyTab.updateCheck}
+                    hint={msg.settings.privacyTab.updateCheckHint}
+                  >
+                    <AppleToggle
+                      checked={settings.updateCheckEnabled}
+                      onChange={(v) => void commit({ ...settings, updateCheckEnabled: v })}
+                    />
+                  </AppleRow>
+                </div>
+              </AppleGroup>
+
+              <AppleGroup title={msg.settings.privacyTab.actionsGroup}>
+                <div className="divide-y divide-[#2c2c2e]/50">
+                  <AppleRow
+                    label={msg.settings.privacyTab.exportLogs}
+                    hint={msg.settings.privacyTab.exportLogsHint}
+                  >
+                    <button
+                      type="button"
+                      data-testid="privacy-export-logs-btn"
+                      onClick={() => void handleExportLogs()}
+                      className="cursor-pointer rounded-lg border border-[#38383a] bg-[#2c2c2e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#3a3a3c]"
+                    >
+                      {msg.settings.privacyTab.exportLogs}
+                    </button>
+                  </AppleRow>
+                  {exportPathNotice && (
+                    <div
+                      data-testid="privacy-export-result"
+                      className="bg-[#141416] px-4 py-2.5 text-[11px] text-[#30d158]"
+                    >
+                      {msg.settings.privacyTab.exportSaved}{" "}
+                      <span className="font-mono text-[#e5e5ea]">{exportPathNotice}</span>
+                    </div>
+                  )}
+
+                  <AppleRow
+                    label={msg.settings.privacyTab.deleteAll}
+                    hint={msg.settings.privacyTab.deleteAllHint}
+                  >
+                    {!deleteConfirmOpen ? (
+                      <button
+                        type="button"
+                        data-testid="privacy-delete-all-btn"
+                        onClick={() => setDeleteConfirmOpen(true)}
+                        className="cursor-pointer rounded-lg border border-[#ff453a]/40 bg-[#ff453a]/15 px-3 py-1.5 text-xs font-semibold text-[#ff453a] hover:bg-[#ff453a]/25"
+                      >
+                        {msg.settings.privacyTab.deleteAll}
+                      </button>
+                    ) : (
+                      <span className="text-[11px] font-medium text-[#ff9f0a]">Confirm below</span>
+                    )}
+                  </AppleRow>
+
+                  {deleteConfirmOpen && (
+                    <div
+                      data-testid="privacy-delete-confirm-box"
+                      className="space-y-3 bg-[#1c1012] px-4 py-3.5"
+                    >
+                      <div className="text-xs font-semibold text-white">
+                        {msg.settings.privacyTab.confirmTitle}
+                      </div>
+                      <div className="text-[11px] text-[#d1d1d6]">
+                        {msg.settings.privacyTab.confirmBody}
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setDeleteConfirmOpen(false)}
+                          disabled={deleteBusy}
+                          className="cursor-pointer rounded-lg border-0 bg-[#2c2c2e] px-3 py-1.5 text-xs text-white hover:bg-[#3a3a3c]"
+                        >
+                          {msg.settings.privacyTab.cancelAction}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="privacy-confirm-erase-btn"
+                          onClick={() => void handleDeleteAllData()}
+                          disabled={deleteBusy}
+                          className="cursor-pointer rounded-lg border-0 bg-[#ff453a] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                        >
+                          {msg.settings.privacyTab.confirmAction}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </AppleGroup>
+            </div>
+          )}
+
+          {/* 8. ABOUT */}
           {section === "about" && (
-            <div className="space-y-6">
+            <div className="space-y-6" data-testid="settings-about-section">
               <AppleGroup title="About Lumen">
                 <div className="space-y-3 p-6 text-center">
                   <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0a84ff] to-[#bf5af2] text-3xl font-black text-white shadow-lg">
@@ -1619,8 +1832,73 @@ export function SettingsWindow({
                     and 60fps/120fps motion.
                   </p>
                   <div className="pt-2 text-[11px] text-[#636366]">
-                    Version 1.0.0 · MIT License · 100% Offline & Zero Telemetry
+                    Version 0.1.0 Public Beta · {msg.settings.aboutTab.licenseBadge}
                   </div>
+                </div>
+              </AppleGroup>
+
+              <AppleGroup title={msg.settings.aboutTab.linksTitle}>
+                <div className="divide-y divide-[#2c2c2e]/50">
+                  <AppleRow label={msg.settings.aboutTab.repo} hint="github.com/devabunayem/lumen">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void calendarHubOpenExternalUrl("https://github.com/devabunayem/lumen")
+                      }
+                      className="cursor-pointer rounded-lg border-0 bg-[#2c2c2e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#3a3a3c]"
+                    >
+                      GitHub
+                    </button>
+                  </AppleRow>
+                  <AppleRow
+                    label={msg.settings.aboutTab.reportBug}
+                    hint="github.com/devabunayem/lumen/issues"
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void calendarHubOpenExternalUrl(
+                          "https://github.com/devabunayem/lumen/issues",
+                        )
+                      }
+                      className="cursor-pointer rounded-lg border-0 bg-[#2c2c2e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#3a3a3c]"
+                    >
+                      Issues
+                    </button>
+                  </AppleRow>
+                  <AppleRow
+                    label={msg.settings.aboutTab.privacyPolicy}
+                    hint="Local-first guarantee & full controls"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSection("privacy")}
+                      className="cursor-pointer rounded-lg border-0 bg-[#2c2c2e] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#3a3a3c]"
+                    >
+                      {msg.settings.sections.privacy}
+                    </button>
+                  </AppleRow>
+                </div>
+              </AppleGroup>
+
+              <AppleGroup title={msg.settings.aboutTab.onboardingGroup}>
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <button
+                    type="button"
+                    data-testid="about-replay-welcome-btn"
+                    onClick={() => void handleReplayOnboarding(false)}
+                    className="cursor-pointer rounded-lg border-0 bg-[#0a84ff] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-90"
+                  >
+                    {msg.settings.aboutTab.replayWelcome}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="about-replay-coach-btn"
+                    onClick={() => void handleReplayOnboarding(true)}
+                    className="cursor-pointer rounded-lg border-0 bg-[#2c2c2e] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#3a3a3c]"
+                  >
+                    {msg.settings.aboutTab.replayCoach}
+                  </button>
                 </div>
               </AppleGroup>
             </div>

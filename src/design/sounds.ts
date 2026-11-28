@@ -258,7 +258,7 @@ export async function playUiSound(
 ): Promise<boolean> {
   if (localSilenceState) {
     const merged: SoundSilenceState = {
-      soundEnabled: true,
+      soundEnabled: false,
       soundInterface: true,
       soundReminders: true,
       inCallOrMicActive: false,

@@ -29,6 +29,7 @@
       "appearance": "Appearance",
       "widgets": "Widgets",
       "plugins": "Plugins",
+      "privacy": "Privacy",
       "about": "About"
     },
     "pagesTab": {
@@ -57,6 +58,72 @@
       "chipLedger": "Time ledger chip",
       "chipClipboard": "Clipboard chip",
       "chipDevPulse": "Dev server pulse chip"
+    },
+    "privacyTab": {
+      "title": "Privacy & Data Control",
+      "promise": "Zero analytics, telemetry uploads, or cloud tracking. Everything stays on your PC unless you opt in.",
+      "tableTitle": "What Lumen reads & why",
+      "colItem": "Data",
+      "colWhere": "Where it lives",
+      "colDefault": "Default",
+      "rows": {
+        "tasks": {
+          "label": "Tasks, water log, tasbih & ledger",
+          "where": "Local SQLite on your PC",
+          "status": "Local only"
+        },
+        "clipboard": {
+          "label": "Clipboard history & OTP secrets",
+          "where": "Local SQLite + 30s RAM timer for secrets",
+          "status": "On · Local only"
+        },
+        "notifications": {
+          "label": "Windows notifications mirror",
+          "where": "Local display only (no storage)",
+          "status": "Off by default"
+        },
+        "location": {
+          "label": "Windows location (weather & prayer)",
+          "where": "Sent only to Open-Meteo when city/GPS is active",
+          "status": "Off by default"
+        },
+        "calendar": {
+          "label": "Google / Microsoft / ICS calendar",
+          "where": "Tokens in Windows Credential Manager",
+          "status": "Off until connected"
+        },
+        "sounds": {
+          "label": "Interface & reminder chimes",
+          "where": "Local audio synth",
+          "status": "Off by default"
+        }
+      },
+      "protectionGroup": "Capture & Updates",
+      "hideShare": "Hide Lumen from screen sharing & screenshots",
+      "hideShareHint": "Uses Windows WDA_EXCLUDEFROMCAPTURE so OBS, Teams, and screenshots never capture the notch.",
+      "updateCheck": "Check for updates",
+      "updateCheckHint": "Checks public GitHub releases at most once a day. Never sends personal data.",
+      "actionsGroup": "Diagnostics & Reset",
+      "exportLogs": "Export sanitized logs",
+      "exportLogsHint": "Saves a local report with user paths and tokens redacted.",
+      "exportSaved": "Saved sanitized diagnostics:",
+      "deleteAll": "Delete all my data",
+      "deleteAllHint": "Clears tasks, water, shelf, clipboard, calendar tokens, logs, and settings, then restarts welcome.",
+      "confirmTitle": "Erase all local data and reset Lumen?",
+      "confirmBody": "This permanently clears your local database, clipboard history, saved calendar tokens, logs, and resets welcome setup.",
+      "confirmAction": "Erase everything",
+      "cancelAction": "Cancel",
+      "screenShareNotice": "Hidden from screen sharing"
+    },
+    "aboutTab": {
+      "licenseBadge": "MIT License · Open Source · Local-First",
+      "linksTitle": "Project & Transparency",
+      "repo": "GitHub repository",
+      "reportBug": "Report a problem / Issue",
+      "privacyPolicy": "Privacy guarantee",
+      "onboardingGroup": "Welcome & Guidance",
+      "replayWelcome": "Show welcome again",
+      "replayCoach": "Replay coach marks"
     }
   },
   "home": {

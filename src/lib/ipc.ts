@@ -1614,3 +1614,52 @@ export async function subscribeClipboardPausedUpdated(
     onUpdate(event.payload);
   });
 }
+
+export async function notifyRequestAccess(): Promise<"allowed" | "denied" | "unavailable"> {
+  if (!isTauriRuntime()) return "unavailable";
+  const res = await invoke<string>("notify_request_access");
+  if (res === "allowed" || res === "denied") {
+    return res;
+  }
+  return "unavailable";
+}
+
+export async function systemOpenNotificationSettings(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("system_open_notification_settings");
+}
+
+export async function systemOpenLocationSettings(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("system_open_location_settings");
+}
+
+export async function onboardingSetState(
+  step: number,
+  done: boolean,
+  coachMarksDone?: boolean,
+): Promise<LumenSettings | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<LumenSettings>("onboarding_set_state", {
+    step,
+    done,
+    coachMarksDone: coachMarksDone ?? null,
+  });
+}
+
+export async function privacyDeleteAllData(): Promise<LumenSettings | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<LumenSettings>("privacy_delete_all_data");
+}
+
+export async function privacyExportLogs(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<string>("privacy_export_logs");
+}
+
+export async function subscribeScreenShareNotice(onNotice: () => void): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<void>("lumen://screen-share-notice", () => {
+    onNotice();
+  });
+}

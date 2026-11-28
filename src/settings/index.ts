@@ -70,6 +70,16 @@ export interface LumenSettings {
   calendarGoogleClientId: string;
   calendarMicrosoftClientId: string;
   calendarWritebackTasks: boolean;
+  notificationsEnabled: boolean;
+  hideFromScreenSharing: boolean;
+  screenShareNoticeShown: boolean;
+  updateCheckEnabled: boolean;
+  onboardingDone: boolean;
+  onboardingStep: number;
+  cityConfirmed: boolean;
+  cityPromptDismissedUntil: string | null;
+  lastSeenUpdateTag: string | null;
+  coachMarksDone: boolean;
 }
 
 export const DEFAULT_SETTINGS: LumenSettings = {
@@ -87,18 +97,18 @@ export const DEFAULT_SETTINGS: LumenSettings = {
   positionOffsetX: 0,
   language: "en",
   reducedMotionOverride: false,
-  startWithWindows: false,
+  startWithWindows: true,
   hotkeyHide: "Ctrl+Alt+L",
   hotkeyExpand: "Ctrl+Alt+Space",
   pageOrder: ["calendar_hub", "system_shelf"],
   hiddenPages: [],
   waterGoalMl: 1500,
   mediaExclusions: [],
-  soundEnabled: true,
+  soundEnabled: false,
   soundVolume: 30,
   soundInterface: true,
   soundReminders: true,
-  locationOptIn: true,
+  locationOptIn: false,
   reduceTransparency: false,
   glowEnabled: true,
   parallaxEnabled: true,
@@ -132,6 +142,16 @@ export const DEFAULT_SETTINGS: LumenSettings = {
   calendarGoogleClientId: "",
   calendarMicrosoftClientId: "",
   calendarWritebackTasks: false,
+  notificationsEnabled: false,
+  hideFromScreenSharing: true,
+  screenShareNoticeShown: false,
+  updateCheckEnabled: true,
+  onboardingDone: false,
+  onboardingStep: 0,
+  cityConfirmed: false,
+  cityPromptDismissedUntil: null,
+  lastSeenUpdateTag: null,
+  coachMarksDone: false,
 };
 
 export function resolveSettingsScaleFactor(

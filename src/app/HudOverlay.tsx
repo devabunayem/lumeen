@@ -3,6 +3,7 @@ import {
   BatteryIcon,
   BoltIcon,
   CapsIcon,
+  ShieldIcon,
   SunIcon,
   VolumeOffIcon,
   VolumeOnIcon,
@@ -26,6 +27,8 @@ function renderHudIcon(kind: string) {
       return <BatteryIcon size={15} />;
     case "brightness":
       return <SunIcon size={15} />;
+    case "privacy":
+      return <ShieldIcon size={15} />;
     default:
       return <BoltIcon size={15} />;
   }
