@@ -347,5 +347,69 @@
       "capTooltip": "{{unpinned}} of {{max}} unpinned · {{pinned}}/10 pinned · 30s live secrets",
       "scrollMore": "Scroll for more"
     }
+  },
+  "onboarding": {
+    "stepOf": "Step {{step}} of {{total}}",
+    "skip": "Skip setup",
+    "back": "Back",
+    "continue": "Continue",
+    "finish": "Finish & open Lumen",
+    "s1": {
+      "title": "Meet Lumen — Your Windows Dynamic Island",
+      "subtitle": "Live prayer arc, media, quick tools, calendar & shelf. Zero analytics — everything stays on your PC.",
+      "cta": "Get started"
+    },
+    "s2": {
+      "title": "Language & Size",
+      "subtitle": "Pick your display language and notch scale — changes preview live.",
+      "languageLabel": "Language",
+      "scaleLabel": "Notch Size",
+      "previewSize": "Expanded notch: {{width}} × {{height}} px"
+    },
+    "s3": {
+      "title": "City & Prayer Times",
+      "subtitle": "Search your city locally or opt into Windows location. Method: Karachi · Hanafi.",
+      "searchPlaceholder": "Search city (Dhaka, Khulna...)",
+      "gpsToggle": "Auto via Windows location",
+      "skipCity": "Skip (use Dhaka)",
+      "selectedPrefix": "Selected:"
+    },
+    "s5": {
+      "title": "Optional Connections",
+      "subtitle": "Connect only what you want — Lumen works 100% offline without any of these.",
+      "notifyTitle": "Notifications",
+      "notifyDesc": "Mirror Windows & browser toasts inside the notch.",
+      "calendarTitle": "Calendar",
+      "calendarDesc": "Local calendar is ready. Sync Google / Outlook / ICS anytime.",
+      "calendarCta": "Connect calendar",
+      "musicTitle": "Music & Video",
+      "musicDesc": "Automatic for Spotify, browsers & media players."
+    },
+    "s6": {
+      "title": "Privacy & Basics",
+      "subtitle": "Safe defaults are already chosen. Review every rule anytime in Settings.",
+      "hideShare": "Hide from screen sharing",
+      "startWin": "Start with Windows",
+      "sounds": "Interface & reminder sounds",
+      "lumiTalk": "Lumi talks & reactions",
+      "reviewPrivacy": "Review full privacy promise →"
+    },
+    "s7": {
+      "title": "You're all set!",
+      "subtitle": "Three quick ways to get the most out of Lumen right away:",
+      "tipHover": "Hover or press Ctrl+Alt+Space to open",
+      "tipDrag": "Drag files onto Lumen for System & Shelf",
+      "tipEsc": "Press Esc anytime to return or close",
+      "sampleTask": "Add 1 sample 'Try Lumen' task (easy to delete)"
+    },
+    "coach": {
+      "bubble1Title": "Day Arc & Weather",
+      "bubble1Desc": "See solar arc, next prayer countdown, and Qibla compass.",
+      "bubble2Title": "Quick Cards & Controls",
+      "bubble2Desc": "Click Music, Tasks, or Water (+250 ml) for instant updates.",
+      "bubble3Title": "Swipe / Scroll Pages",
+      "bubble3Desc": "Wheel or dots switch between Home, Calendar Hub & Shelf.",
+      "gotIt": "Got it (Esc)"
+    }
   }
 }

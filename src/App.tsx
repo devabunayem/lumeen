@@ -145,6 +145,7 @@ export function App() {
       coachMarksDone={settings.coachMarksDone}
       hideFromScreenSharing={settings.hideFromScreenSharing}
       lastSeenUpdateTag={settings.lastSeenUpdateTag}
+      fullSettings={settings}
       chipFocusEnabled={settings.chipFocusEnabled}
       chipLedgerEnabled={settings.chipLedgerEnabled}
       chipClipboardEnabled={settings.chipClipboardEnabled}

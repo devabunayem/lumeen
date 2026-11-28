@@ -9,6 +9,9 @@ import type {
   ShelfItem,
   SystemTelemetrySnapshot,
 } from "../lib/ipc";
+import { CoachMarksOverlay } from "../onboarding/CoachMarksOverlay";
+import { NotchOnboarding } from "../onboarding/NotchOnboarding";
+import { DEFAULT_SETTINGS } from "../settings";
 import { SystemShelfPage, type SystemShelfPageProps } from "../systemShelf/SystemShelfPage";
 
 function makeBaseSchedule(overrides: Partial<PrayerSchedule> = {}): PrayerSchedule {
@@ -1149,13 +1152,134 @@ function buildSystemShelfStates(): Array<{
   ];
 }
 
+type LaunchPackStateItem =
+  | {
+      id: string;
+      label: string;
+      kind: "onboarding";
+      step: number;
+      language: "en" | "bn";
+      scale?: number;
+      notifyDenied?: boolean;
+    }
+  | {
+      id: string;
+      label: string;
+      kind: "home";
+      language: "en" | "bn";
+      scale?: number;
+      showCoachMarks?: boolean;
+      props: HomePageProps;
+    };
+
+function buildLaunchPackStates(): LaunchPackStateItem[] {
+  const b = makeBaseProps();
+  return [
+    {
+      id: "s1-welcome-en",
+      label: "S1 · Welcome (EN 100% · 640×312)",
+      kind: "onboarding",
+      step: 0,
+      language: "en",
+    },
+    {
+      id: "s1-welcome-bn",
+      label: "S1 · স্বাগতম (BN 100% · 640×312)",
+      kind: "onboarding",
+      step: 0,
+      language: "bn",
+    },
+    {
+      id: "s2-lang-size-150",
+      label: "S2 · Language & Size (150% · 960×468)",
+      kind: "onboarding",
+      step: 1,
+      language: "en",
+      scale: 1.5,
+    },
+    {
+      id: "s3-city-prayer",
+      label: "S3 · City & Prayer (Local search, GPS OFF)",
+      kind: "onboarding",
+      step: 2,
+      language: "en",
+    },
+    {
+      id: "s5-connections-p2",
+      label: "S5 · Optional Connections + P2 Notify Denied",
+      kind: "onboarding",
+      step: 3,
+      language: "en",
+      notifyDenied: true,
+    },
+    {
+      id: "s6-privacy-basics",
+      label: "S6 · Privacy & Basics (Hide Share ON, Sounds OFF)",
+      kind: "onboarding",
+      step: 4,
+      language: "en",
+    },
+    {
+      id: "s7-all-set-bn",
+      label: "S7 · All Set! (BN + Try Lumen sample task)",
+      kind: "onboarding",
+      step: 5,
+      language: "bn",
+    },
+    {
+      id: "s8-coach-marks",
+      label: "S8 · Coach Marks over Real Home",
+      kind: "home",
+      language: "en",
+      showCoachMarks: true,
+      props: b,
+    },
+    {
+      id: "p1-location-unset",
+      label: "P1 · Location Off/Denied (Dashed DayArc + Set your city)",
+      kind: "home",
+      language: "en",
+      props: {
+        ...b,
+        locationNotSet: true,
+        locationDenied: true,
+        cityPromptDismissed: false,
+        onDismissCityPrompt: () => {},
+        onSelectPrayerCity: () => {},
+        onOpenLocationSettings: () => {},
+      },
+    },
+    {
+      id: "p4-water-empty",
+      label: "P4 · Empty Water Tank (0.0 L visual empty)",
+      kind: "home",
+      language: "en",
+      props: {
+        ...b,
+        water: {
+          today_ml: 0,
+          goal_ml: 1500,
+          percentage: 0,
+          goal_reached: false,
+          last_entry_id: null,
+          weekly: [],
+        },
+        media: { active: null, sessions: [], volume_percent: 48, muted: false },
+        calendarEvents: [],
+        tasks: [],
+      },
+    },
+  ];
+}
+
 export function DevStatesPage() {
-  const [galleryTab, setGalleryTab] = useState<"home" | "calendar_hub" | "system_shelf">(
-    "system_shelf",
-  );
+  const [galleryTab, setGalleryTab] = useState<
+    "home" | "calendar_hub" | "system_shelf" | "launch_pack"
+  >("system_shelf");
   const homeStates = buildAll20States();
   const calendarHubStates = buildCalendarHubPhase1States();
   const systemShelfStates = buildSystemShelfStates();
+  const launchPackStates = buildLaunchPackStates();
   const [selectedId, setSelectedId] = useState<string>("all");
   const visibleHome =
     selectedId === "all" ? homeStates : homeStates.filter((s) => s.id === selectedId);
@@ -1163,6 +1287,8 @@ export function DevStatesPage() {
     selectedId === "all" ? calendarHubStates : calendarHubStates.filter((s) => s.id === selectedId);
   const visibleSystemShelf =
     selectedId === "all" ? systemShelfStates : systemShelfStates.filter((s) => s.id === selectedId);
+  const visibleLaunchPack =
+    selectedId === "all" ? launchPackStates : launchPackStates.filter((s) => s.id === selectedId);
 
   return (
     <div
@@ -1216,6 +1342,21 @@ export function DevStatesPage() {
               >
                 Home (20 States)
               </button>
+              <button
+                type="button"
+                data-testid="dev-tab-launch-pack"
+                onClick={() => {
+                  setGalleryTab("launch_pack");
+                  setSelectedId("all");
+                }}
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                  galleryTab === "launch_pack"
+                    ? "bg-[#30d158] text-black"
+                    : "bg-white/10 text-white/75"
+                }`}
+              >
+                Launch Pack (Onboarding &amp; Scenes)
+              </button>
             </div>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -1232,7 +1373,9 @@ export function DevStatesPage() {
               ? systemShelfStates
               : galleryTab === "calendar_hub"
                 ? calendarHubStates
-                : homeStates
+                : galleryTab === "launch_pack"
+                  ? launchPackStates
+                  : homeStates
             ).map((st) => (
               <button
                 key={st.id}
@@ -1333,47 +1476,122 @@ export function DevStatesPage() {
                     </section>
                   );
                 })
-              : visibleHome.map((st) => {
-                  const scale = st.scale ?? 1;
-                  const w = Math.round(BASE_GEOMETRY.homeExpanded.width * scale);
-                  const h = Math.round(BASE_GEOMETRY.homeExpanded.height * scale);
-
-                  return (
-                    <section
-                      key={st.id}
-                      data-testid={`dev-state-${st.id}`}
-                      className="flex flex-col gap-2"
-                    >
-                      <div className="flex items-center justify-between text-xs text-white/75">
-                        <span className="font-semibold">{st.label}</span>
-                        <span className="tabular-nums text-white/50">
-                          {w}×{h} px
-                        </span>
-                      </div>
-                      <div
-                        className={`relative overflow-hidden bg-black ${st.className ?? ""}`}
-                        style={{
-                          width: `${w}px`,
-                          height: `${h}px`,
-                          borderRadius: `0px 0px ${Math.round(BASE_GEOMETRY.homeBottomRadius * scale)}px ${Math.round(BASE_GEOMETRY.homeBottomRadius * scale)}px`,
-                          border: "1px solid rgba(255,255,255,0.08)",
-                          borderTop: "0px",
-                        }}
+              : galleryTab === "launch_pack"
+                ? visibleLaunchPack.map((st) => {
+                    const scale = st.scale ?? 1;
+                    const w = Math.round(BASE_GEOMETRY.homeExpanded.width * scale);
+                    const h = Math.round(BASE_GEOMETRY.homeExpanded.height * scale);
+                    return (
+                      <section
+                        key={st.id}
+                        data-testid={`dev-launch-state-${st.id}`}
+                        className="flex flex-col gap-2"
                       >
+                        <div className="flex items-center justify-between text-xs text-white/75">
+                          <span className="font-semibold">{st.label}</span>
+                          <span className="tabular-nums text-white/50">
+                            {w}×{h} px
+                          </span>
+                        </div>
                         <div
-                          className="origin-top-left"
+                          className="relative overflow-hidden bg-black"
                           style={{
-                            width: `${BASE_GEOMETRY.homeExpanded.width}px`,
-                            height: `${BASE_GEOMETRY.homeExpanded.height}px`,
-                            transform: scale !== 1 ? `scale(${scale})` : undefined,
+                            width: `${w}px`,
+                            height: `${h}px`,
+                            borderRadius: `0px 0px ${Math.round(BASE_GEOMETRY.homeBottomRadius * scale)}px ${Math.round(BASE_GEOMETRY.homeBottomRadius * scale)}px`,
+                            border: "1px solid rgba(255,255,255,0.08)",
+                            borderTop: "0px",
                           }}
                         >
-                          <HomePage {...st.props} />
+                          <div
+                            className="relative origin-top-left"
+                            style={{
+                              width: `${BASE_GEOMETRY.homeExpanded.width}px`,
+                              height: `${BASE_GEOMETRY.homeExpanded.height}px`,
+                              transform: scale !== 1 ? `scale(${scale})` : undefined,
+                            }}
+                          >
+                            {st.kind === "onboarding" ? (
+                              <NotchOnboarding
+                                step={st.step}
+                                settings={{
+                                  ...DEFAULT_SETTINGS,
+                                  language: st.language,
+                                  banglaDigits: st.language === "bn",
+                                  scale: scale === 1.5 ? "150" : "100",
+                                }}
+                                cities={[]}
+                                notifyDenied={st.notifyDenied}
+                                reduceMotion
+                                onStepChange={() => {}}
+                                onPatchSettings={() => {}}
+                                onSelectCity={() => {}}
+                                onRequestNotifications={() => {}}
+                                onOpenNotificationSettings={() => {}}
+                                onOpenCalendarConnect={() => {}}
+                                onOpenPrivacySettings={() => {}}
+                                onFinish={() => {}}
+                                onSkipAll={() => {}}
+                              />
+                            ) : (
+                              <>
+                                <HomePage {...st.props} />
+                                {st.showCoachMarks && (
+                                  <CoachMarksOverlay
+                                    language={st.language}
+                                    reduceMotion
+                                    disableAutoDismiss
+                                    onDismiss={() => {}}
+                                  />
+                                )}
+                              </>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </section>
-                  );
-                })}
+                      </section>
+                    );
+                  })
+                : visibleHome.map((st) => {
+                    const scale = st.scale ?? 1;
+                    const w = Math.round(BASE_GEOMETRY.homeExpanded.width * scale);
+                    const h = Math.round(BASE_GEOMETRY.homeExpanded.height * scale);
+
+                    return (
+                      <section
+                        key={st.id}
+                        data-testid={`dev-state-${st.id}`}
+                        className="flex flex-col gap-2"
+                      >
+                        <div className="flex items-center justify-between text-xs text-white/75">
+                          <span className="font-semibold">{st.label}</span>
+                          <span className="tabular-nums text-white/50">
+                            {w}×{h} px
+                          </span>
+                        </div>
+                        <div
+                          className={`relative overflow-hidden bg-black ${st.className ?? ""}`}
+                          style={{
+                            width: `${w}px`,
+                            height: `${h}px`,
+                            borderRadius: `0px 0px ${Math.round(BASE_GEOMETRY.homeBottomRadius * scale)}px ${Math.round(BASE_GEOMETRY.homeBottomRadius * scale)}px`,
+                            border: "1px solid rgba(255,255,255,0.08)",
+                            borderTop: "0px",
+                          }}
+                        >
+                          <div
+                            className="origin-top-left"
+                            style={{
+                              width: `${BASE_GEOMETRY.homeExpanded.width}px`,
+                              height: `${BASE_GEOMETRY.homeExpanded.height}px`,
+                              transform: scale !== 1 ? `scale(${scale})` : undefined,
+                            }}
+                          >
+                            <HomePage {...st.props} />
+                          </div>
+                        </div>
+                      </section>
+                    );
+                  })}
         </div>
       </div>
     </div>

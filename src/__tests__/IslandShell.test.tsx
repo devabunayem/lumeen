@@ -1,12 +1,18 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { IslandShell } from "../app/IslandShell";
 import { INITIAL_ISLAND_CONTEXT, useIslandStore } from "../app/stateMachine";
+import * as ipc from "../lib/ipc";
+import { DEFAULT_SETTINGS } from "../settings";
 
 describe("IslandShell", () => {
   beforeEach(() => {
     useIslandStore.setState(INITIAL_ISLAND_CONTEXT);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("renders the top-centre standard black pill in idle state", () => {
@@ -34,7 +40,14 @@ describe("IslandShell", () => {
   });
 
   it("supports live Notch <-> Pill morph toggle via header clock context menu", async () => {
+    vi.spyOn(ipc, "settingsGet").mockResolvedValue({
+      ...DEFAULT_SETTINGS,
+      onboardingDone: true,
+    });
     render(<App />);
+    await act(async () => {
+      await Promise.resolve();
+    });
     const pill = screen.getByTestId("lumen-island-pill");
     expect(pill).toHaveAttribute("data-shape", "notch");
 

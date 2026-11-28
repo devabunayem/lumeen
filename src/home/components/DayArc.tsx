@@ -435,7 +435,7 @@ export function DayArc({
           data-testid="day-arc-set-city-banner"
           className="pointer-events-auto absolute top-[2px] left-1/2 z-20 flex h-[22px] -translate-x-1/2 items-center gap-1.5 rounded-full border border-dashed px-2.5 text-[10.5px] whitespace-nowrap"
           style={{
-            background: COLOR_TOKENS.chipGlassBg,
+            background: COLOR_TOKENS.surface,
             borderColor: COLOR_TOKENS.arcTimeMuted,
             color: COLOR_TOKENS.textPrimary,
           }}

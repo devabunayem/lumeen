@@ -24,7 +24,10 @@ import {
 import { playUiSound, type UiSoundName } from "../design/sounds";
 import { BASE_GEOMETRY, measureNotificationDimensions, type ShapeStyle } from "../design/tokens";
 import { CalendarHubPage } from "../calendar/CalendarHubPage";
+import { CalendarSyncSheet } from "../calendar/CalendarSyncSheet";
 import { HomePage } from "../home/HomePage";
+import { CoachMarksOverlay } from "../onboarding/CoachMarksOverlay";
+import { NotchOnboarding } from "../onboarding/NotchOnboarding";
 import { type AppLanguage, getMessages } from "../i18n";
 import { formatDigits } from "../i18n/digits";
 import {
@@ -69,6 +72,8 @@ import {
   type OpenMeteoWeather,
   openSettingsWindow,
   pluginsList,
+  notifyRequestAccess,
+  onboardingSetState,
   appDismissCrashRecovery,
   appGetCrashRecovery,
   appReportProblem,
@@ -77,6 +82,7 @@ import {
   subscribeCrashRecovery,
   subscribeUpdateCheckResult,
   systemOpenLocationSettings,
+  systemOpenNotificationSettings,
   pomodoroGetState,
   pomodoroSkip,
   type PomodoroSnapshot,
@@ -197,6 +203,7 @@ export interface IslandShellProps {
   coachMarksDone?: boolean;
   hideFromScreenSharing?: boolean;
   lastSeenUpdateTag?: string | null;
+  fullSettings?: LumenSettings;
   chipFocusEnabled?: boolean;
   chipLedgerEnabled?: boolean;
   chipClipboardEnabled?: boolean;
@@ -287,8 +294,11 @@ export function IslandShell({
   banglaDigits = false,
   locationOptIn = false,
   onboardingDone = true,
+  onboardingStep = 0,
   cityConfirmed = false,
   cityPromptDismissedUntil = null,
+  coachMarksDone = true,
+  fullSettings,
   chipFocusEnabled = true,
   chipLedgerEnabled = true,
   chipClipboardEnabled = true,
@@ -428,6 +438,8 @@ export function IslandShell({
   const [weatherError, setWeatherError] = useState<string | null>(null);
   const [updateNotice, setUpdateNotice] = useState<UpdateCheckResult | null>(null);
   const [crashNotice, setCrashNotice] = useState<CrashRecoveryNotice | null>(null);
+  const [onboardingSyncOpen, setOnboardingSyncOpen] = useState(false);
+  const [localOnboardingStep, setLocalOnboardingStep] = useState(onboardingStep);
   const [activeLumiAction, setActiveLumiAction] = useState<{
     id: number;
     mood: LumiMood;
@@ -740,7 +752,13 @@ export function IslandShell({
 
   const scheduleAutoClose = useCallback(
     (graceMs = 350) => {
-      if (!hoverToOpen || isPinnedRef.current || isHoveredRef.current || editingLockRef.current) {
+      if (
+        !onboardingDone ||
+        !hoverToOpen ||
+        isPinnedRef.current ||
+        isHoveredRef.current ||
+        editingLockRef.current
+      ) {
         return;
       }
       if (isTypingInContainer(pillRef.current)) {
@@ -777,7 +795,7 @@ export function IslandShell({
         }, delayMs);
       }, graceMs);
     },
-    [dispatch, hoverReturnSeconds, hoverToOpen],
+    [dispatch, hoverReturnSeconds, hoverToOpen, onboardingDone],
   );
 
   const pages = useMemo<IslandPageMeta[]>(() => {
@@ -1236,7 +1254,13 @@ export function IslandShell({
   const isHomePage = activePage.id === "home";
   const isCalendarHubPage = activePage.id === "calendar_hub";
   const isSystemShelfPage = activePage.id === "system_shelf";
-  const isHomeSizedPage = isHomePage;
+  const isHomeSizedPage = !onboardingDone || isHomePage;
+
+  useEffect(() => {
+    if (!onboardingDone && isTauriRuntime() && stateRef.current === "idle") {
+      dispatch({ type: "CLICK" });
+    }
+  }, [dispatch, onboardingDone]);
 
   useEffect(() => {
     if (!isTauriRuntime()) {
@@ -2163,7 +2187,154 @@ export function IslandShell({
                 className="absolute inset-0 h-full w-full overflow-hidden"
               >
                 <AnimatePresence custom={slideDirection} initial={false} mode="popLayout">
-                  {isHomePage ? (
+                  {!onboardingDone ? (
+                    <motion.div
+                      key="page-onboarding"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={getMotionTransition("smooth", prefersReducedMotion)}
+                      className="absolute inset-0 flex items-start justify-center"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <div
+                        className="relative origin-top shrink-0"
+                        style={{
+                          width: `${BASE_GEOMETRY.homeExpanded.width}px`,
+                          height: `${BASE_GEOMETRY.homeExpanded.height}px`,
+                          transform: scaleFactor !== 1 ? `scale(${scaleFactor})` : undefined,
+                        }}
+                      >
+                        <NotchOnboarding
+                          step={onUpdateSettings ? onboardingStep : localOnboardingStep}
+                          settings={
+                            fullSettings ?? {
+                              ...DEFAULT_SETTINGS,
+                              language,
+                              banglaDigits,
+                              locationOptIn,
+                              cityConfirmed,
+                              onboardingDone,
+                              onboardingStep: localOnboardingStep,
+                              coachMarksDone,
+                            }
+                          }
+                          cities={prayerCities}
+                          notifyDenied={false}
+                          calendarConnectedCount={
+                            (calendarHubSnapshot?.sources ?? []).filter(
+                              (s) => s.provider !== "local" && s.connected,
+                            ).length
+                          }
+                          reduceMotion={prefersReducedMotion}
+                          onStepChange={(nextStep) => {
+                            setLocalOnboardingStep(nextStep);
+                            onUpdateSettings?.({ onboardingStep: nextStep });
+                            void onboardingSetState(nextStep, false);
+                          }}
+                          onPatchSettings={(patch) => {
+                            onUpdateSettings?.(patch);
+                          }}
+                          onSelectCity={(cityId) => {
+                            onUpdateSettings?.({ cityConfirmed: true });
+                            void prayerSetCity(cityId).then((s) => s && setPrayerSchedule(s));
+                          }}
+                          onRequestNotifications={async () => {
+                            const res = await notifyRequestAccess();
+                            if (res === "allowed") {
+                              onUpdateSettings?.({ notificationsEnabled: true });
+                            }
+                            return res;
+                          }}
+                          onOpenNotificationSettings={() => void systemOpenNotificationSettings()}
+                          onOpenCalendarConnect={() => setOnboardingSyncOpen(true)}
+                          onOpenPrivacySettings={() => void openSettingsWindow("privacy")}
+                          onFinish={(addSampleTask) => {
+                            if (addSampleTask) {
+                              void calendarHubAddTask({
+                                title: isBn ? "লুমেন ব্যবহার করে দেখুন" : "Try Lumen",
+                                isDeadline: false,
+                              }).then(() => {
+                                const { year, month } = calendarCursorRef.current;
+                                void calendarHubGetSnapshot(year, month).then(
+                                  (snap) => snap && setCalendarHubSnapshot(snap),
+                                );
+                              });
+                            }
+                            void onboardingSetState(6, true, false);
+                            onUpdateSettings?.({
+                              onboardingStep: 6,
+                              onboardingDone: true,
+                              coachMarksDone: false,
+                            });
+                          }}
+                          onSkipAll={() => {
+                            void onboardingSetState(6, true, true);
+                            onUpdateSettings?.({
+                              onboardingStep: 6,
+                              onboardingDone: true,
+                              coachMarksDone: true,
+                              cityConfirmed: false,
+                              locationOptIn: false,
+                            });
+                          }}
+                        />
+
+                        {onboardingSyncOpen && (
+                          <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+                            <CalendarSyncSheet
+                              sources={calendarHubSnapshot?.sources ?? []}
+                              syncing={calSyncing}
+                              googleClientId={calendarGoogleClientId}
+                              microsoftClientId={calendarMicrosoftClientId}
+                              writebackTasks={calendarWritebackTasks}
+                              language={language}
+                              reduceMotion={prefersReducedMotion}
+                              onSyncNow={async () => {
+                                setCalSyncing(true);
+                                try {
+                                  await calendarHubSyncNow();
+                                  const { year, month } = calendarCursorRef.current;
+                                  const snap = await calendarHubGetSnapshot(year, month);
+                                  if (snap) setCalendarHubSnapshot(snap);
+                                } finally {
+                                  setCalSyncing(false);
+                                }
+                              }}
+                              onConnectIcs={async (label, url) => {
+                                await calendarHubConnectIcs(label, url);
+                                const { year, month } = calendarCursorRef.current;
+                                const snap = await calendarHubGetSnapshot(year, month);
+                                if (snap) setCalendarHubSnapshot(snap);
+                              }}
+                              onConnectOAuth={async (provider, clientId, writeScope) => {
+                                await calendarHubConnectOAuth(provider, clientId, writeScope);
+                                const { year, month } = calendarCursorRef.current;
+                                const snap = await calendarHubGetSnapshot(year, month);
+                                if (snap) setCalendarHubSnapshot(snap);
+                              }}
+                              onDisconnectSource={async (sid) => {
+                                await calendarHubDisconnectSource(sid);
+                                const { year, month } = calendarCursorRef.current;
+                                const snap = await calendarHubGetSnapshot(year, month);
+                                if (snap) setCalendarHubSnapshot(snap);
+                              }}
+                              onDeleteAllData={async () => {
+                                await calendarHubDeleteAllData();
+                                const { year, month } = calendarCursorRef.current;
+                                const snap = await calendarHubGetSnapshot(year, month);
+                                if (snap) setCalendarHubSnapshot(snap);
+                              }}
+                              onToggleWriteback={(enabled) =>
+                                onUpdateCalendarSettings?.({ calendarWritebackTasks: enabled })
+                              }
+                              onClose={() => setOnboardingSyncOpen(false)}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </motion.div>
+                  ) : isHomePage ? (
                     <motion.div
                       key="page-home"
                       custom={slideDirection}
@@ -2196,7 +2367,7 @@ export function IslandShell({
                       onClick={(event) => event.stopPropagation()}
                     >
                       <div
-                        className="origin-top shrink-0"
+                        className="relative origin-top shrink-0"
                         style={{
                           width: `${BASE_GEOMETRY.homeExpanded.width}px`,
                           height: `${BASE_GEOMETRY.homeExpanded.height}px`,
@@ -2422,6 +2593,16 @@ export function IslandShell({
                           }}
                           onToggleShape={() => onShapeChange?.(nextShape)}
                         />
+                        {onboardingDone && !coachMarksDone && (
+                          <CoachMarksOverlay
+                            language={language}
+                            reduceMotion={prefersReducedMotion}
+                            onDismiss={() => {
+                              void onboardingSetState(6, true, true);
+                              onUpdateSettings?.({ coachMarksDone: true });
+                            }}
+                          />
+                        )}
                       </div>
                     </motion.div>
                   ) : isCalendarHubPage ? (

@@ -607,11 +607,11 @@ export async function monitorsList(): Promise<MonitorInfo[]> {
   return invoke<MonitorInfo[]>("monitors_list");
 }
 
-export async function openSettingsWindow(): Promise<void> {
+export async function openSettingsWindow(section?: string): Promise<void> {
   if (!isTauriRuntime()) {
     return;
   }
-  await invoke("open_settings_window");
+  await invoke("open_settings_window", { section: section ?? null });
 }
 
 export async function closeSettingsWindow(): Promise<void> {
