@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,7 +10,7 @@ use lumen_core::calendar_parser::{ParsedQuickAdd, parse_quick_add};
 use lumen_core::focus_engine::{FocusConfig, FocusEngine, FocusFlowState, PrayerArrivalMode};
 use lumen_core::{
     IslandMachine, LumenSettings, PomodoroController, PomodoroPhase, PomodoroSnapshot,
-    sanitize_diagnostic_log,
+    compute_sync_backoff_secs, is_newer_semver, sanitize_diagnostic_log,
 };
 use lumen_media::sounds::{SoundSilenceContext, UiSoundName, try_play_ui_sound};
 use lumen_media::{
@@ -45,19 +46,19 @@ use lumen_windows::{
     SystemTelemetrySampler, SystemTelemetrySnapshot, acquire_single_instance_mutex, battery_status,
     capture_screen_to_png, check_dev_ports, classify_and_mask_clipboard, classify_clipboard_kind,
     clear_clipboard_if_matching, clipboard_preview_text, compute_pill_screen_rect,
-    compute_top_center_position, cursor_screen_pos, fetch_open_meteo_weather,
-    get_windows_location_opt_in, is_camera_access_allowed, is_caps_lock_on, is_keep_awake,
-    is_other_app_fullscreen, is_screen_capture_active, is_windows_toast_notifications_enabled,
-    launch_screen_recording, launch_snipping_screenshot, lock_workstation, ocr_screen_to_clipboard,
-    open_camera_privacy_settings, open_shell_target, open_windows_location_settings,
-    open_windows_notification_settings, pick_shelf_files, privacy_device_status,
-    quick_radios_status, read_clipboard_text, set_autostart_enabled, set_click_through,
-    set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture, toggle_radio_kind,
-    write_clipboard_text,
+    compute_top_center_position, cursor_screen_pos, fetch_latest_github_release,
+    fetch_open_meteo_weather, get_windows_location_opt_in, is_camera_access_allowed,
+    is_caps_lock_on, is_keep_awake, is_other_app_fullscreen, is_screen_capture_active,
+    is_windows_toast_notifications_enabled, launch_screen_recording, launch_snipping_screenshot,
+    lock_workstation, ocr_screen_to_clipboard, open_camera_privacy_settings, open_shell_target,
+    open_windows_location_settings, open_windows_notification_settings, pick_shelf_files,
+    privacy_device_status, quick_radios_status, read_clipboard_text, set_autostart_enabled,
+    set_click_through, set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture,
+    toggle_radio_kind, write_clipboard_text,
 };
 use serde::Serialize;
-use tauri::menu::{Menu, MenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{
     Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, State, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
@@ -106,6 +107,9 @@ struct SettingsUpdateResult {
     autostart_warning: Option<String>,
 }
 
+type SyncBackoffMap = Arc<Mutex<HashMap<String, (u32, Instant, Option<Instant>)>>>;
+type TrayHandles = (TrayIcon, MenuItem<tauri::Wry>, CheckMenuItem<tauri::Wry>);
+
 struct AppState {
     machine: Mutex<IslandMachine>,
     config: Arc<Mutex<IslandRuntimeConfig>>,
@@ -131,6 +135,38 @@ struct AppState {
     focus_managed_silent: Arc<AtomicBool>,
     focus_engine: Arc<Mutex<FocusEngine>>,
     last_calendar_sync: Arc<Mutex<Option<Instant>>>,
+    is_expanded: Arc<AtomicBool>,
+    paused_until: Arc<Mutex<Option<Instant>>>,
+    is_paused: Arc<AtomicBool>,
+    sync_backoff: SyncBackoffMap,
+    crash_recovery: Mutex<Option<CrashRecoveryNotice>>,
+    tray_handles: Mutex<Option<TrayHandles>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateCheckResult {
+    available: bool,
+    up_to_date: bool,
+    current_version: String,
+    latest_tag: String,
+    release_url: String,
+    manual: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CrashRecoveryNotice {
+    recovered: bool,
+    double_crash: bool,
+    log_path: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PauseStatePayload {
+    paused: bool,
+    remaining_secs: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -185,6 +221,90 @@ fn install_crash_logger(log_dir: PathBuf) {
         append_log_line(&hook_dir, &format!("PANIC: {info}"));
         prev_hook(info);
     }));
+}
+
+fn init_session_crash_guard(log_dir: &Path) -> Option<CrashRecoveryNotice> {
+    let _ = std::fs::create_dir_all(log_dir);
+    let lock_path = log_dir.join("session.active.lock");
+    let history_path = log_dir.join("crash_times.txt");
+    let log_path_str = log_dir.join("lumen.log").to_string_lossy().to_string();
+    let now_epoch = Utc::now().timestamp();
+
+    let notice = if lock_path.exists() {
+        append_log_line(
+            log_dir,
+            "Unclean shutdown detected from previous session lock (P7 crash guard)",
+        );
+        let mut recent: Vec<i64> = std::fs::read_to_string(&history_path)
+            .ok()
+            .map(|raw| {
+                raw.lines()
+                    .filter_map(|l| l.trim().parse::<i64>().ok())
+                    .filter(|ts| (now_epoch - ts) <= 300)
+                    .collect()
+            })
+            .unwrap_or_default();
+        recent.push(now_epoch);
+        let serialized = recent
+            .iter()
+            .rev()
+            .take(6)
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("\n");
+        let _ = std::fs::write(&history_path, serialized);
+        let crashes_60s = recent.iter().filter(|&&ts| (now_epoch - ts) <= 60).count();
+        Some(CrashRecoveryNotice {
+            recovered: true,
+            double_crash: crashes_60s >= 2,
+            log_path: log_path_str,
+        })
+    } else {
+        None
+    };
+
+    let _ = std::fs::write(&lock_path, now_epoch.to_string());
+    notice
+}
+
+fn clear_session_lock(log_dir: &Path) {
+    let _ = std::fs::remove_file(log_dir.join("session.active.lock"));
+}
+
+fn build_sanitized_diagnostics_report(base_dir: &Path, settings: &LumenSettings) -> String {
+    let log_dir = base_dir.join("logs");
+    let mut report = String::new();
+    report.push_str("=== Lumen Sanitized Diagnostics ===\n");
+    report.push_str(&format!("Version: v{}\n", env!("CARGO_PKG_VERSION")));
+    report.push_str(&format!("OS Arch: {}\n", std::env::consts::ARCH));
+    report.push_str(&format!("Exported UTC: {}\n", Utc::now().to_rfc3339()));
+    report.push_str(&format!(
+        "Flags: lang={} scale={} shape={} hideShare={} autoUpdate={} locOptIn={} notifyOptIn={} sound={}\n",
+        settings.language,
+        settings.scale,
+        settings.shape_style,
+        settings.hide_from_screen_sharing,
+        settings.update_check_enabled,
+        settings.location_opt_in,
+        settings.notifications_enabled,
+        settings.sound_enabled,
+    ));
+
+    for file_name in ["lumen.prev.log", "lumen.log"] {
+        let path = log_dir.join(file_name);
+        if let Ok(raw) = std::fs::read_to_string(&path) {
+            let lines: Vec<&str> = raw.lines().collect();
+            let start = lines.len().saturating_sub(200);
+            let tail = lines[start..].join("\n");
+            report.push_str(&format!(
+                "\n--- {file_name} (last {} lines) ---\n",
+                lines.len() - start
+            ));
+            report.push_str(&sanitize_diagnostic_log(&tail));
+            report.push('\n');
+        }
+    }
+    report
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -306,13 +426,15 @@ fn set_island_surface_mode(
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     let is_hud = hud.unwrap_or(false);
+    state.is_expanded.store(expanded, Ordering::Relaxed);
     if let Ok(mut mode_guard) = state.surface_mode.lock() {
         *mode_guard = (expanded, hidden, is_hud);
     }
+    let paused = state.is_paused.load(Ordering::Relaxed);
     let settings = state.settings.lock().map(|s| s.clone()).unwrap_or_default();
 
     if let Some(window) = app.get_webview_window("island") {
-        if hidden {
+        if hidden || paused {
             let _ = window.hide();
         } else {
             recenter_window(&window, CANVAS_WIN_W, CANVAS_WIN_H, &settings);
@@ -1022,6 +1144,12 @@ fn settings_update(
                 set_window_exclude_from_capture(hwnd.0 as isize, clean.hide_from_screen_sharing);
         }
     }
+    if clean.hide_from_screen_sharing != prev.hide_from_screen_sharing
+        && let Ok(guard) = state.tray_handles.lock()
+        && let Some((_, _, ref hide_item)) = *guard
+    {
+        let _ = hide_item.set_checked(clean.hide_from_screen_sharing);
+    }
 
     let next_focus_cfg = focus_config_from_settings(&clean);
     let pom_cfg = next_focus_cfg.to_pomodoro_config(true);
@@ -1062,11 +1190,16 @@ fn settings_update(
     })
 }
 
-#[tauri::command]
-async fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
+async fn open_settings_window_section(
+    app: &tauri::AppHandle,
+    section: Option<&str>,
+) -> Result<(), String> {
     if let Some(existing) = app.get_webview_window("settings") {
         let _ = existing.show();
         let _ = existing.set_focus();
+        if let Some(sec) = section {
+            let _ = app.emit("lumen://settings-navigate", sec.to_string());
+        }
         return Ok(());
     }
 
@@ -1075,19 +1208,20 @@ async fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
         .and_then(|st| st.settings.lock().ok().map(|s| s.hide_from_screen_sharing))
         .unwrap_or(true);
 
-    let win = WebviewWindowBuilder::new(
-        &app,
-        "settings",
-        WebviewUrl::App("index.html?window=settings".into()),
-    )
-    .title("Lumen Settings")
-    .inner_size(920.0, 640.0)
-    .min_inner_size(780.0, 540.0)
-    .center()
-    .decorations(false)
-    .transparent(false)
-    .build()
-    .map_err(|e| format!("failed to open settings window: {e}"))?;
+    let url_str = match section {
+        Some(sec) => format!("index.html?window=settings&section={sec}"),
+        None => "index.html?window=settings".to_string(),
+    };
+
+    let win = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(url_str.into()))
+        .title("Lumen Settings")
+        .inner_size(920.0, 640.0)
+        .min_inner_size(780.0, 540.0)
+        .center()
+        .decorations(false)
+        .transparent(false)
+        .build()
+        .map_err(|e| format!("failed to open settings window: {e}"))?;
 
     #[cfg(windows)]
     if hide_share && let Ok(hwnd) = win.hwnd() {
@@ -1096,6 +1230,14 @@ async fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
     let _ = win;
 
     Ok(())
+}
+
+#[tauri::command]
+async fn open_settings_window(
+    section: Option<String>,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    open_settings_window_section(&app, section.as_deref()).await
 }
 
 #[tauri::command]
@@ -1717,18 +1859,33 @@ async fn calendar_sync_background(
     let Some(st) = app.try_state::<AppState>() else {
         return Ok(());
     };
+    let is_manual = target_source_id.is_some();
     let sources = st.storage.calendar_hub_list_sync_sources()?;
     let settings = st.settings.lock().map(|g| g.clone()).unwrap_or_default();
-    let external: Vec<_> = sources
-        .into_iter()
-        .filter(|(src, _)| src.provider != "local")
-        .filter(|(src, _)| {
-            target_source_id
-                .as_deref()
-                .map(|tid| tid == src.id)
-                .unwrap_or(true)
-        })
-        .collect();
+    let now_inst = Instant::now();
+    let external: Vec<_> = {
+        let backoff_guard = st.sync_backoff.lock().ok();
+        sources
+            .into_iter()
+            .filter(|(src, _)| src.provider != "local")
+            .filter(|(src, _)| {
+                target_source_id
+                    .as_deref()
+                    .map(|tid| tid == src.id)
+                    .unwrap_or(true)
+            })
+            .filter(|(src, _)| {
+                if is_manual {
+                    return true;
+                }
+                backoff_guard
+                    .as_ref()
+                    .and_then(|map| map.get(&src.id))
+                    .map(|(_, next_retry, _)| now_inst >= *next_retry)
+                    .unwrap_or(true)
+            })
+            .collect()
+    };
     if external.is_empty() {
         if let Ok(mut ts) = st.last_calendar_sync.lock() {
             *ts = Some(Instant::now());
@@ -1737,8 +1894,10 @@ async fn calendar_sync_background(
     }
 
     let storage_ref = Arc::clone(&st.storage);
+    let backoff_ref = Arc::clone(&st.sync_backoff);
     let google_cid = settings.calendar_google_client_id.clone();
     let ms_cid = settings.calendar_microsoft_client_id.clone();
+    let app_for_notice = app.clone();
 
     tokio::task::spawn_blocking(move || {
         let now = Utc::now();
@@ -1782,9 +1941,32 @@ async fn calendar_sync_background(
                         min_w,
                         max_w,
                     );
+                    if let Ok(mut map) = backoff_ref.lock() {
+                        map.remove(&source.id);
+                    }
                 }
                 Err(err) => {
                     let _ = storage_ref.calendar_hub_record_sync_error(&source.id, &err);
+                    let mut should_notify = false;
+                    if let Ok(mut map) = backoff_ref.lock() {
+                        let entry =
+                            map.entry(source.id.clone())
+                                .or_insert((0, Instant::now(), None));
+                        entry.0 = entry.0.saturating_add(1);
+                        let delay_secs = compute_sync_backoff_secs(entry.0);
+                        entry.1 = Instant::now() + Duration::from_secs(delay_secs);
+                        let notice_due = entry
+                            .2
+                            .map(|last| last.elapsed() >= Duration::from_secs(3600))
+                            .unwrap_or(true);
+                        if notice_due || is_manual {
+                            entry.2 = Some(Instant::now());
+                            should_notify = true;
+                        }
+                    }
+                    if should_notify {
+                        let _ = app_for_notice.emit("lumen://calendar-sync-notice", err);
+                    }
                 }
             }
         }
@@ -2117,40 +2299,8 @@ fn privacy_export_logs(state: State<'_, AppState>) -> Result<String, String> {
         .settings_path
         .parent()
         .unwrap_or_else(|| Path::new("."));
-    let log_dir = base_dir.join("logs");
     let settings = state.settings.lock().map(|s| s.clone()).unwrap_or_default();
-
-    let mut report = String::new();
-    report.push_str("=== Lumen Sanitized Diagnostics ===\n");
-    report.push_str(&format!("Version: v{}\n", env!("CARGO_PKG_VERSION")));
-    report.push_str(&format!("OS Arch: {}\n", std::env::consts::ARCH));
-    report.push_str(&format!("Exported UTC: {}\n", Utc::now().to_rfc3339()));
-    report.push_str(&format!(
-        "Flags: lang={} scale={} shape={} hideShare={} autoUpdate={} locOptIn={} notifyOptIn={} sound={}\n",
-        settings.language,
-        settings.scale,
-        settings.shape_style,
-        settings.hide_from_screen_sharing,
-        settings.update_check_enabled,
-        settings.location_opt_in,
-        settings.notifications_enabled,
-        settings.sound_enabled,
-    ));
-
-    for file_name in ["lumen.prev.log", "lumen.log"] {
-        let path = log_dir.join(file_name);
-        if let Ok(raw) = std::fs::read_to_string(&path) {
-            let lines: Vec<&str> = raw.lines().collect();
-            let start = lines.len().saturating_sub(200);
-            let tail = lines[start..].join("\n");
-            report.push_str(&format!(
-                "\n--- {file_name} (last {} lines) ---\n",
-                lines.len() - start
-            ));
-            report.push_str(&sanitize_diagnostic_log(&tail));
-            report.push('\n');
-        }
-    }
+    let report = build_sanitized_diagnostics_report(base_dir, &settings);
 
     let exports_dir = base_dir.join("exports");
     std::fs::create_dir_all(&exports_dir)
@@ -2162,6 +2312,203 @@ fn privacy_export_logs(state: State<'_, AppState>) -> Result<String, String> {
     std::fs::write(&export_path, report)
         .map_err(|e| format!("failed to write diagnostic export: {e}"))?;
     Ok(export_path.to_string_lossy().to_string())
+}
+
+async fn check_for_updates_impl(
+    app: &tauri::AppHandle,
+    manual: bool,
+) -> Result<UpdateCheckResult, String> {
+    let current_ver = env!("CARGO_PKG_VERSION").to_string();
+    let Some(st) = app.try_state::<AppState>() else {
+        return Err("application state unavailable".into());
+    };
+    let settings = st.settings.lock().map(|s| s.clone()).unwrap_or_default();
+    if !manual && (!settings.update_check_enabled || !settings.onboarding_done) {
+        return Ok(UpdateCheckResult {
+            available: false,
+            up_to_date: true,
+            current_version: current_ver.clone(),
+            latest_tag: format!("v{current_ver}"),
+            release_url: "https://github.com/devabunayem/lumen/releases".into(),
+            manual,
+        });
+    }
+    if !manual
+        && let Ok(Some(last_iso)) = st.storage.get_kv("last_update_check_at")
+        && let Ok(last_dt) = DateTime::parse_from_rfc3339(&last_iso)
+        && (Utc::now() - last_dt.with_timezone(&Utc)).num_hours() < 24
+    {
+        return Ok(UpdateCheckResult {
+            available: false,
+            up_to_date: true,
+            current_version: current_ver.clone(),
+            latest_tag: format!("v{current_ver}"),
+            release_url: "https://github.com/devabunayem/lumen/releases".into(),
+            manual,
+        });
+    }
+
+    let release = tokio::task::spawn_blocking(|| fetch_latest_github_release("devabunayem/lumen"))
+        .await
+        .map_err(|e| format!("update task failed: {e}"))??;
+    let _ = st
+        .storage
+        .set_kv("last_update_check_at", &Utc::now().to_rfc3339());
+
+    let newer = is_newer_semver(&release.tag_name, &current_ver);
+    let result = UpdateCheckResult {
+        available: newer,
+        up_to_date: !newer,
+        current_version: current_ver,
+        latest_tag: release.tag_name.clone(),
+        release_url: release.html_url,
+        manual,
+    };
+
+    if manual {
+        let _ = app.emit("lumen://update-check-result", &result);
+    } else if newer {
+        let should_emit = settings.last_seen_update_tag.as_deref() != Some(&release.tag_name);
+        if should_emit {
+            if let Ok(mut guard) = st.settings.lock() {
+                guard.last_seen_update_tag = Some(release.tag_name.clone());
+                let _ = guard.save_to_path(&st.settings_path);
+                let _ = app.emit("lumen://settings-updated", &*guard);
+            }
+            let _ = app.emit("lumen://update-check-result", &result);
+        }
+    }
+
+    Ok(result)
+}
+
+#[tauri::command]
+async fn app_check_for_updates(
+    manual: Option<bool>,
+    app: tauri::AppHandle,
+) -> Result<UpdateCheckResult, String> {
+    check_for_updates_impl(&app, manual.unwrap_or(true)).await
+}
+
+#[tauri::command]
+fn app_get_crash_recovery(state: State<'_, AppState>) -> Option<CrashRecoveryNotice> {
+    state.crash_recovery.lock().ok().and_then(|g| g.clone())
+}
+
+#[tauri::command]
+fn app_dismiss_crash_recovery(state: State<'_, AppState>) -> Result<(), String> {
+    if let Ok(mut guard) = state.crash_recovery.lock() {
+        *guard = None;
+    }
+    Ok(())
+}
+
+fn trigger_report_problem_inner(app: &tauri::AppHandle) -> Result<String, String> {
+    let st = app
+        .try_state::<AppState>()
+        .ok_or_else(|| "application state unavailable".to_string())?;
+    let base_dir = st.settings_path.parent().unwrap_or_else(|| Path::new("."));
+    let settings = st.settings.lock().map(|s| s.clone()).unwrap_or_default();
+    let report = build_sanitized_diagnostics_report(base_dir, &settings);
+
+    let exports_dir = base_dir.join("exports");
+    std::fs::create_dir_all(&exports_dir)
+        .map_err(|e| format!("failed to create exports directory: {e}"))?;
+    let export_path = exports_dir.join(format!(
+        "lumen-bug-report-{}.txt",
+        Utc::now().format("%Y%m%d-%H%M%S")
+    ));
+    std::fs::write(&export_path, &report)
+        .map_err(|e| format!("failed to write diagnostic report: {e}"))?;
+
+    let ver = env!("CARGO_PKG_VERSION");
+    let issue_url =
+        format!("https://github.com/devabunayem/lumen/issues/new?title=Lumen%20v{ver}%20Issue");
+    let _ = open_browser_url(&issue_url);
+    let _ = open_shell_target(&exports_dir.to_string_lossy());
+    Ok(export_path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn app_report_problem(app: tauri::AppHandle) -> Result<String, String> {
+    trigger_report_problem_inner(&app)
+}
+
+fn apply_pause_state_inner(app: &tauri::AppHandle, pause: bool) -> PauseStatePayload {
+    let mut remaining_secs = 0u64;
+    if let Some(st) = app.try_state::<AppState>() {
+        if pause {
+            let until = Instant::now() + Duration::from_secs(3600);
+            if let Ok(mut guard) = st.paused_until.lock() {
+                *guard = Some(until);
+            }
+            st.is_paused.store(true, Ordering::Relaxed);
+            remaining_secs = 3600;
+            if let Some(win) = app.get_webview_window("island") {
+                let _ = win.hide();
+            }
+            if let Ok(guard) = st.tray_handles.lock()
+                && let Some((ref tray, ref pause_item, _)) = *guard
+            {
+                let _ = pause_item.set_text("Resume Lumen (60m left)");
+                let _ = tray.set_tooltip(Some("Lumen — Paused (60m left)"));
+            }
+        } else {
+            if let Ok(mut guard) = st.paused_until.lock() {
+                *guard = None;
+            }
+            st.is_paused.store(false, Ordering::Relaxed);
+            let hidden = st.surface_mode.lock().map(|g| g.1).unwrap_or(false);
+            if !hidden && let Some(win) = app.get_webview_window("island") {
+                let settings = st.settings.lock().map(|s| s.clone()).unwrap_or_default();
+                recenter_window(&win, CANVAS_WIN_W, CANVAS_WIN_H, &settings);
+                let _ = win.show();
+            }
+            if let Ok(guard) = st.tray_handles.lock()
+                && let Some((ref tray, ref pause_item, _)) = *guard
+            {
+                let _ = pause_item.set_text("Pause for 1 hour");
+                let fs_active = st.is_fullscreen.load(Ordering::Relaxed);
+                let tip = if fs_active {
+                    "Lumen — Paused in fullscreen"
+                } else {
+                    "Lumen — Dynamic Island"
+                };
+                let _ = tray.set_tooltip(Some(tip));
+            }
+        }
+    }
+    let payload = PauseStatePayload {
+        paused: pause,
+        remaining_secs,
+    };
+    let _ = app.emit("lumen://pause-changed", &payload);
+    payload
+}
+
+#[tauri::command]
+fn app_toggle_pause_1h(app: tauri::AppHandle, state: State<'_, AppState>) -> PauseStatePayload {
+    let currently_paused = state.is_paused.load(Ordering::Relaxed);
+    apply_pause_state_inner(&app, !currently_paused)
+}
+
+#[tauri::command]
+fn app_get_pause_state(state: State<'_, AppState>) -> PauseStatePayload {
+    let paused = state.is_paused.load(Ordering::Relaxed);
+    let remaining_secs = if paused {
+        state
+            .paused_until
+            .lock()
+            .ok()
+            .and_then(|g| g.map(|u| u.saturating_duration_since(Instant::now()).as_secs()))
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    PauseStatePayload {
+        paused,
+        remaining_secs,
+    }
 }
 
 #[tauri::command]
@@ -2583,7 +2930,9 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .unwrap_or_else(|_| std::env::temp_dir().join("Lumen"));
-            install_crash_logger(data_dir.join("logs"));
+            let log_dir = data_dir.join("logs");
+            install_crash_logger(log_dir.clone());
+            let initial_crash_notice = init_session_crash_guard(&log_dir);
             let plugins_dir = data_dir.join("plugins");
             let _ = std::fs::create_dir_all(&plugins_dir);
 
@@ -2635,6 +2984,10 @@ pub fn run() {
             let silent_mode = Arc::new(AtomicBool::new(false));
             let focus_managed_silent = Arc::new(AtomicBool::new(false));
             let last_calendar_sync = Arc::new(Mutex::new(None));
+            let is_expanded = Arc::new(AtomicBool::new(false));
+            let paused_until: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));
+            let is_paused = Arc::new(AtomicBool::new(false));
+            let sync_backoff: SyncBackoffMap = Arc::new(Mutex::new(HashMap::new()));
 
             let hotkey_app = app.handle().clone();
             let hotkeys = GlobalHotkeyManager::start(
@@ -2695,6 +3048,12 @@ pub fn run() {
                 focus_managed_silent: Arc::clone(&focus_managed_silent),
                 focus_engine: Arc::clone(&focus_engine),
                 last_calendar_sync: Arc::clone(&last_calendar_sync),
+                is_expanded: Arc::clone(&is_expanded),
+                paused_until: Arc::clone(&paused_until),
+                is_paused: Arc::clone(&is_paused),
+                sync_backoff: Arc::clone(&sync_backoff),
+                crash_recovery: Mutex::new(initial_crash_notice.clone()),
+                tray_handles: Mutex::new(None),
             });
 
             let Some(window) = app.get_webview_window("island") else {
@@ -2713,16 +3072,57 @@ pub fn run() {
                 });
             }
 
-            // System tray icon & menu (FR-WIN-7)
+            // System tray icon & menu (FR-WIN-7, P8 & P10)
             let toggle_item =
                 MenuItem::with_id(app, "toggle", "Open / Collapse Lumen", true, None::<&str>)?;
             let show_item =
-                MenuItem::with_id(app, "show_hide", "Show / Hide Island", true, None::<&str>)?;
+                MenuItem::with_id(app, "show_hide", "Show / Hide notch", true, None::<&str>)?;
+            let pause_item =
+                MenuItem::with_id(app, "pause_1h", "Pause for 1 hour", true, None::<&str>)?;
+            let hide_share_item = CheckMenuItem::with_id(
+                app,
+                "hide_share",
+                "Hide from screen sharing",
+                true,
+                initial_settings.hide_from_screen_sharing,
+                None::<&str>,
+            )?;
+            let sep_top = PredefinedMenuItem::separator(app)?;
             let settings_item =
                 MenuItem::with_id(app, "settings", "Settings...", true, None::<&str>)?;
+            let update_item = MenuItem::with_id(
+                app,
+                "check_updates",
+                "Check for updates",
+                true,
+                None::<&str>,
+            )?;
+            let report_item = MenuItem::with_id(
+                app,
+                "report_problem",
+                "Report a problem",
+                true,
+                None::<&str>,
+            )?;
+            let about_item = MenuItem::with_id(app, "about", "About Lumen", true, None::<&str>)?;
+            let sep_bottom = PredefinedMenuItem::separator(app)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Lumen", true, None::<&str>)?;
-            let tray_menu =
-                Menu::with_items(app, &[&toggle_item, &show_item, &settings_item, &quit_item])?;
+            let tray_menu = Menu::with_items(
+                app,
+                &[
+                    &toggle_item,
+                    &show_item,
+                    &pause_item,
+                    &hide_share_item,
+                    &sep_top,
+                    &settings_item,
+                    &update_item,
+                    &report_item,
+                    &about_item,
+                    &sep_bottom,
+                    &quit_item,
+                ],
+            )?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
@@ -2734,13 +3134,73 @@ pub fn run() {
                     "show_hide" => {
                         let _ = app_handle.emit("lumen://tray-toggle-hide", ());
                     }
+                    "pause_1h" => {
+                        let paused_now = app_handle
+                            .try_state::<AppState>()
+                            .map(|st| st.is_paused.load(Ordering::Relaxed))
+                            .unwrap_or(false);
+                        let _ = apply_pause_state_inner(app_handle, !paused_now);
+                    }
+                    "hide_share" => {
+                        if let Some(st) = app_handle.try_state::<AppState>()
+                            && let Ok(mut guard) = st.settings.lock()
+                        {
+                            let next_val = !guard.hide_from_screen_sharing;
+                            guard.hide_from_screen_sharing = next_val;
+                            let _ = guard.save_to_path(&st.settings_path);
+                            let updated = guard.clone();
+                            drop(guard);
+                            #[cfg(windows)]
+                            {
+                                if let Some(island_win) = app_handle.get_webview_window("island")
+                                    && let Ok(hwnd) = island_win.hwnd()
+                                {
+                                    let _ =
+                                        set_window_exclude_from_capture(hwnd.0 as isize, next_val);
+                                }
+                                if let Some(settings_win) =
+                                    app_handle.get_webview_window("settings")
+                                    && let Ok(hwnd) = settings_win.hwnd()
+                                {
+                                    let _ =
+                                        set_window_exclude_from_capture(hwnd.0 as isize, next_val);
+                                }
+                            }
+                            if let Ok(handles) = st.tray_handles.lock()
+                                && let Some((_, _, ref chk)) = *handles
+                            {
+                                let _ = chk.set_checked(next_val);
+                            }
+                            let _ = app_handle.emit("lumen://settings-updated", &updated);
+                        }
+                    }
                     "settings" => {
                         let handle = app_handle.clone();
                         tauri::async_runtime::spawn(async move {
-                            let _ = open_settings_window(handle).await;
+                            let _ = open_settings_window_section(&handle, None).await;
+                        });
+                    }
+                    "check_updates" => {
+                        let handle = app_handle.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = check_for_updates_impl(&handle, true).await;
+                        });
+                    }
+                    "report_problem" => {
+                        let _ = trigger_report_problem_inner(app_handle);
+                    }
+                    "about" => {
+                        let handle = app_handle.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = open_settings_window_section(&handle, Some("about")).await;
                         });
                     }
                     "quit" => {
+                        if let Some(st) = app_handle.try_state::<AppState>() {
+                            let base_dir =
+                                st.settings_path.parent().unwrap_or_else(|| Path::new("."));
+                            clear_session_lock(&base_dir.join("logs"));
+                        }
                         app_handle.exit(0);
                     }
                     _ => {}
@@ -2759,7 +3219,27 @@ pub fn run() {
             if let Some(icon) = app.default_window_icon().cloned() {
                 tray_builder = tray_builder.icon(icon);
             }
-            let _ = tray_builder.build(app)?;
+            let tray_icon = tray_builder.build(app)?;
+            if let Some(st) = app.try_state::<AppState>()
+                && let Ok(mut guard) = st.tray_handles.lock()
+            {
+                *guard = Some((tray_icon, pause_item, hide_share_item));
+            }
+            if let Some(ref notice) = initial_crash_notice {
+                let crash_app = app.handle().clone();
+                let crash_payload = notice.clone();
+                if crash_payload.double_crash
+                    && let Some(st) = app.try_state::<AppState>()
+                    && let Ok(handles) = st.tray_handles.lock()
+                    && let Some((ref tray, _, _)) = *handles
+                {
+                    let _ = tray.set_tooltip(Some("Lumen — Repeated crash detected"));
+                }
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(2200)).await;
+                    let _ = crash_app.emit("lumen://crash-recovery", &crash_payload);
+                });
+            }
 
             #[cfg(windows)]
             let own_hwnd = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
@@ -2777,10 +3257,14 @@ pub fn run() {
             // - Outside notch/island bounds -> clicks pass directly to underlying windows (browser tabs, desktop, etc.)
             let hit_window = window.clone();
             let hit_config = Arc::clone(&shared_config);
+            let hit_expanded = Arc::clone(&is_expanded);
+            let hit_paused = Arc::clone(&is_paused);
             tauri::async_runtime::spawn(async move {
                 let mut last_pass_through: Option<bool> = None;
 
                 loop {
+                    let paused = hit_paused.load(Ordering::Relaxed);
+                    let expanded = hit_expanded.load(Ordering::Relaxed);
                     let (visible, w_logical, h_logical, top_logical) = {
                         let c = hit_config.lock().map(|cfg| *cfg).unwrap_or_default();
                         (
@@ -2796,8 +3280,8 @@ pub fn run() {
                     let pill_h_px = (h_logical * scale).round() as i32;
                     let top_px = (top_logical * scale).round() as i32;
 
-                    let pass_through = if !visible {
-                        true
+                    let (pass_through, near_pill) = if paused || !visible {
+                        (true, false)
                     } else if let (Some(pos), Some(size), Some((cx, cy))) = (
                         hit_window.outer_position().ok(),
                         hit_window.outer_size().ok(),
@@ -2811,9 +3295,12 @@ pub fn run() {
                             pill_h_px,
                             top_px,
                         );
-                        !pill_rect.contains_point(cx, cy, 0)
+                        (
+                            !pill_rect.contains_point(cx, cy, 0),
+                            pill_rect.contains_point(cx, cy, 48),
+                        )
                     } else {
-                        true
+                        (true, false)
                     };
 
                     if last_pass_through != Some(pass_through) {
@@ -2823,9 +3310,16 @@ pub fn run() {
                         set_click_through(own_hwnd, pass_through);
                     }
 
-                    // 60 Hz cursor hit-test using pure WS_EX_TRANSPARENT + DirectComposition
-                    // (no GDI SetWindowRgn polygon clipping, avoiding DWM corner artifacts).
-                    tokio::time::sleep(Duration::from_millis(16)).await;
+                    // Adaptive cursor hit-test: 60 Hz near notch bounds or expanded,
+                    // 10 Hz when cursor rests elsewhere, 5 Hz while hidden or paused.
+                    let sleep_ms = if paused || !visible {
+                        200
+                    } else if expanded || near_pill {
+                        16
+                    } else {
+                        100
+                    };
+                    tokio::time::sleep(Duration::from_millis(sleep_ms)).await;
                 }
             });
 
@@ -2850,6 +3344,52 @@ pub fn run() {
 
                 loop {
                     tick_count = tick_count.wrapping_add(1);
+
+                    // Pause-for-1h lifecycle & tray countdown sync (P8)
+                    if let Some(st) = fs_window.try_state::<AppState>()
+                        && st.is_paused.load(Ordering::Relaxed)
+                    {
+                        let expired_or_rem = st.paused_until.lock().ok().and_then(|g| {
+                            g.map(|until| until.saturating_duration_since(Instant::now()).as_secs())
+                        });
+                        match expired_or_rem {
+                            Some(0) | None => {
+                                let _ = apply_pause_state_inner(fs_window.app_handle(), false);
+                            }
+                            Some(rem_secs) => {
+                                if tick_count.is_multiple_of(30) {
+                                    let mins_left = rem_secs.div_ceil(60).max(1);
+                                    if let Ok(handles) = st.tray_handles.lock()
+                                        && let Some((ref tray, ref pause_item, _)) = *handles
+                                    {
+                                        let _ = pause_item
+                                            .set_text(format!("Resume Lumen ({mins_left}m left)"));
+                                        let _ = tray.set_tooltip(Some(&format!(
+                                            "Lumen — Paused ({mins_left}m left)"
+                                        )));
+                                    }
+                                    let _ = fs_window.emit(
+                                        "lumen://pause-changed",
+                                        PauseStatePayload {
+                                            paused: true,
+                                            remaining_secs: rem_secs,
+                                        },
+                                    );
+                                }
+                                tokio::time::sleep(Duration::from_millis(1000)).await;
+                                continue;
+                            }
+                        }
+                    }
+
+                    // Daily passive update check once at startup (+20s) when opted in & onboarded (P6)
+                    if tick_count == 40 {
+                        let up_app = fs_window.app_handle().clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = check_for_updates_impl(&up_app, false).await;
+                        });
+                    }
+
                     let hide_in_fullscreen = fs_config
                         .lock()
                         .map(|c| c.hide_in_fullscreen)
@@ -2862,6 +3402,17 @@ pub fn run() {
                     if fullscreen != last_fullscreen {
                         last_fullscreen = fullscreen;
                         fs_flag.store(fullscreen, Ordering::Relaxed);
+                        if let Some(st) = fs_window.try_state::<AppState>()
+                            && let Ok(handles) = st.tray_handles.lock()
+                            && let Some((ref tray, _, _)) = *handles
+                        {
+                            let tip = if fullscreen {
+                                "Lumen — Paused in fullscreen"
+                            } else {
+                                "Lumen — Dynamic Island"
+                            };
+                            let _ = tray.set_tooltip(Some(tip));
+                        }
                         let _ = fs_window.emit(
                             "lumen://fullscreen-changed",
                             FullscreenChangedPayload { active: fullscreen },
@@ -3126,6 +3677,7 @@ pub fn run() {
             let peak_window = window.clone();
             let peak_playing = Arc::clone(&media_playing_flag);
             let peak_fullscreen = Arc::clone(&is_fullscreen);
+            let peak_paused = Arc::clone(&is_paused);
             let _ = std::thread::Builder::new()
                 .name("lumen-audio-peak".into())
                 .spawn(move || {
@@ -3135,7 +3687,8 @@ pub fn run() {
                     loop {
                         let playing = peak_playing.load(Ordering::Relaxed);
                         let fullscreen = peak_fullscreen.load(Ordering::Relaxed);
-                        if !playing || fullscreen {
+                        let paused = peak_paused.load(Ordering::Relaxed);
+                        if !playing || fullscreen || paused {
                             if last_emitted > 0.0 {
                                 last_emitted = 0.0;
                                 shaped = 0.0;
@@ -3156,6 +3709,7 @@ pub fn run() {
                     }
                 });
 
+            let bg_paused_flag = Arc::clone(&is_paused);
             tauri::async_runtime::spawn(async move {
                 let mut last_snapshot: Option<MediaStateSnapshot> = None;
                 let mut half_tick: u64 = 0;
@@ -3164,6 +3718,10 @@ pub fn run() {
                     Arc::new(Mutex::new(None));
 
                 loop {
+                    if bg_paused_flag.load(Ordering::Relaxed) {
+                        tokio::time::sleep(Duration::from_millis(1000)).await;
+                        continue;
+                    }
                     half_tick = half_tick.wrapping_add(1);
                     let pref = media_pref.lock().ok().and_then(|g| g.clone());
                     let exclusions = settings_ref
@@ -3444,6 +4002,12 @@ pub fn run() {
             onboarding_set_state,
             privacy_delete_all_data,
             privacy_export_logs,
+            app_check_for_updates,
+            app_get_crash_recovery,
+            app_dismiss_crash_recovery,
+            app_report_problem,
+            app_toggle_pause_1h,
+            app_get_pause_state,
             monitors_list,
             settings_get,
             settings_update,
@@ -3511,6 +4075,14 @@ pub fn run() {
             calendar_hub_focus_dismiss_free_log,
             calendar_hub_focus_log_free_task
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Lumen");
+        .build(tauri::generate_context!())
+        .expect("error while building Lumen")
+        .run(|app_handle, event| {
+            if matches!(event, tauri::RunEvent::Exit)
+                && let Some(st) = app_handle.try_state::<AppState>()
+            {
+                let base_dir = st.settings_path.parent().unwrap_or_else(|| Path::new("."));
+                clear_session_lock(&base_dir.join("logs"));
+            }
+        });
 }

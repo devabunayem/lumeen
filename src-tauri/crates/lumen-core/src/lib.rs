@@ -828,6 +828,38 @@ pub fn sanitize_diagnostic_log(raw_log: &str) -> String {
         .join("\n")
 }
 
+/// Parses a semantic version tuple (`major`, `minor`, `patch`), ignoring leading `v` or prerelease tags.
+#[must_use]
+pub fn parse_semver_tuple(raw: &str) -> Option<(u32, u32, u32)> {
+    let trimmed = raw.trim().trim_start_matches(['v', 'V']);
+    let core = trimmed.split(['-', '+']).next()?.trim();
+    let mut parts = core.split('.');
+    let major = parts.next()?.parse::<u32>().ok()?;
+    let minor = parts.next().unwrap_or("0").parse::<u32>().ok()?;
+    let patch = parts.next().unwrap_or("0").parse::<u32>().ok()?;
+    Some((major, minor, patch))
+}
+
+/// Returns `true` when `candidate` is strictly newer than `current` (`P6`).
+#[must_use]
+pub fn is_newer_semver(candidate: &str, current: &str) -> bool {
+    match (parse_semver_tuple(candidate), parse_semver_tuple(current)) {
+        (Some(next), Some(cur)) => next > cur,
+        _ => false,
+    }
+}
+
+/// Exponential sync retry back-off schedule: 1 min, 5 min, 15 min (`P5`).
+#[must_use]
+pub const fn compute_sync_backoff_secs(consecutive_failures: u32) -> u64 {
+    match consecutive_failures {
+        0 => 0,
+        1 => 60,
+        2 => 300,
+        _ => 900,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -948,5 +980,16 @@ mod tests {
         assert!(!sanitized.contains("Alice"));
         assert!(!sanitized.contains("secret123"));
         assert!(sanitized.contains(r"\Users\<user>\"));
+
+        assert!(is_newer_semver("v0.2.0", "0.1.0"));
+        assert!(is_newer_semver("0.1.1", "0.1.0"));
+        assert!(!is_newer_semver("v0.1.0", "0.1.0"));
+        assert!(!is_newer_semver("v0.0.9", "0.1.0"));
+
+        assert_eq!(compute_sync_backoff_secs(0), 0);
+        assert_eq!(compute_sync_backoff_secs(1), 60);
+        assert_eq!(compute_sync_backoff_secs(2), 300);
+        assert_eq!(compute_sync_backoff_secs(3), 900);
+        assert_eq!(compute_sync_backoff_secs(10), 900);
     }
 }

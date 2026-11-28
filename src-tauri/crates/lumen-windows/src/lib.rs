@@ -39,6 +39,14 @@ pub struct OpenMeteoWeather {
     pub offline: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LatestReleaseInfo {
+    pub tag_name: String,
+    pub html_url: String,
+    pub published_at: Option<String>,
+}
+
 /// Detects OTP/password-like clipboard strings, masks them (e.g. `OTP 482 •••`), and flags auto-clear.
 #[must_use]
 pub fn classify_and_mask_clipboard(raw: &str) -> ClipboardChipSnapshot {
@@ -1440,6 +1448,57 @@ mod win32 {
         })
     }
 
+    /// Queries GitHub public latest release metadata (`P6` link-only release checker).
+    pub fn fetch_latest_github_release(
+        owner_repo: &str,
+    ) -> Result<crate::LatestReleaseInfo, String> {
+        use windows::Foundation::Uri;
+        use windows::Web::Http::HttpClient;
+
+        let url = format!("https://api.github.com/repos/{owner_repo}/releases/latest");
+        let uri = Uri::CreateUri(&HSTRING::from(url)).map_err(|e| format!("uri error: {e}"))?;
+        let client = HttpClient::new().map_err(|e| format!("http client error: {e}"))?;
+        if let Ok(headers) = client.DefaultRequestHeaders() {
+            let _ = headers.TryAppendWithoutValidation(
+                &HSTRING::from("User-Agent"),
+                &HSTRING::from("Lumen-Windows"),
+            );
+            let _ = headers.TryAppendWithoutValidation(
+                &HSTRING::from("Accept"),
+                &HSTRING::from("application/vnd.github+json"),
+            );
+        }
+        let body = client
+            .GetStringAsync(&uri)
+            .map_err(|e| format!("release request failed: {e}"))?
+            .join()
+            .map_err(|e| format!("release fetch failed: {e}"))?
+            .to_string_lossy()
+            .to_string();
+
+        let json: serde_json::Value =
+            serde_json::from_str(&body).map_err(|e| format!("invalid release json: {e}"))?;
+        let tag_name = json["tag_name"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| "missing release tag_name".to_string())?
+            .to_string();
+        let html_url = json["html_url"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| s.starts_with("https://"))
+            .unwrap_or("https://github.com/devabunayem/lumen/releases/latest")
+            .to_string();
+        let published_at = json["published_at"].as_str().map(ToOwned::to_owned);
+
+        Ok(crate::LatestReleaseInfo {
+            tag_name,
+            html_url,
+            published_at,
+        })
+    }
+
     /// Captures the primary screen, writes a PNG file to `output_path`, and copies its path.
     pub fn capture_screen_to_png(output_path: &std::path::Path) -> Result<String, String> {
         use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapEncoder, BitmapPixelFormat};
@@ -2297,6 +2356,12 @@ mod win32 {
         Err("unavailable".into())
     }
 
+    pub fn fetch_latest_github_release(
+        _owner_repo: &str,
+    ) -> Result<crate::LatestReleaseInfo, String> {
+        Err("unavailable".into())
+    }
+
     #[derive(Default)]
     pub struct SystemTelemetrySampler;
 
@@ -2319,10 +2384,10 @@ mod win32 {
 pub use win32::{
     GlobalHotkeyManager, SystemTelemetrySampler, acquire_single_instance_mutex, battery_status,
     capture_screen_to_png, clear_clipboard_if_matching, cursor_screen_pos,
-    fetch_open_meteo_weather, get_windows_location_opt_in, is_autostart_enabled,
-    is_camera_access_allowed, is_caps_lock_on, is_keep_awake, is_other_app_fullscreen,
-    is_screen_capture_active, is_windows_toast_notifications_enabled, launch_screen_recording,
-    launch_snipping_screenshot, lock_workstation, ocr_screen_to_clipboard,
+    fetch_latest_github_release, fetch_open_meteo_weather, get_windows_location_opt_in,
+    is_autostart_enabled, is_camera_access_allowed, is_caps_lock_on, is_keep_awake,
+    is_other_app_fullscreen, is_screen_capture_active, is_windows_toast_notifications_enabled,
+    launch_screen_recording, launch_snipping_screenshot, lock_workstation, ocr_screen_to_clipboard,
     open_camera_privacy_settings, open_shell_target, open_windows_location_settings,
     open_windows_notification_settings, pick_shelf_files, privacy_device_status,
     quick_radios_status, read_clipboard_text, set_autostart_enabled, set_click_through,
