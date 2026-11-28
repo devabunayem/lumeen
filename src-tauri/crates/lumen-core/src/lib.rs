@@ -457,6 +457,7 @@ pub struct LumenSettings {
     #[serde(default = "default_language")]
     pub language: String,
     pub reduced_motion_override: bool,
+    #[serde(default = "default_true")]
     pub start_with_windows: bool,
     #[serde(default = "default_hotkey_hide")]
     pub hotkey_hide: String,
@@ -468,7 +469,7 @@ pub struct LumenSettings {
     #[serde(default = "default_water_goal_ml")]
     pub water_goal_ml: i64,
     pub media_exclusions: Vec<String>,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub sound_enabled: bool,
     #[serde(default = "default_sound_volume")]
     pub sound_volume: u8,
@@ -476,7 +477,7 @@ pub struct LumenSettings {
     pub sound_interface: bool,
     #[serde(default = "default_true")]
     pub sound_reminders: bool,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub location_opt_in: bool,
     #[serde(default)]
     pub reduce_transparency: bool,
@@ -544,6 +545,26 @@ pub struct LumenSettings {
     pub calendar_microsoft_client_id: String,
     #[serde(default)]
     pub calendar_writeback_tasks: bool,
+    #[serde(default)]
+    pub notifications_enabled: bool,
+    #[serde(default = "default_true")]
+    pub hide_from_screen_sharing: bool,
+    #[serde(default)]
+    pub screen_share_notice_shown: bool,
+    #[serde(default = "default_true")]
+    pub update_check_enabled: bool,
+    #[serde(default)]
+    pub onboarding_done: bool,
+    #[serde(default)]
+    pub onboarding_step: u8,
+    #[serde(default)]
+    pub city_confirmed: bool,
+    #[serde(default)]
+    pub city_prompt_dismissed_until: Option<String>,
+    #[serde(default)]
+    pub last_seen_update_tag: Option<String>,
+    #[serde(default)]
+    pub coach_marks_done: bool,
 }
 
 impl Default for LumenSettings {
@@ -563,18 +584,18 @@ impl Default for LumenSettings {
             position_offset_x: 0,
             language: default_language(),
             reduced_motion_override: false,
-            start_with_windows: false,
+            start_with_windows: true,
             hotkey_hide: default_hotkey_hide(),
             hotkey_expand: default_hotkey_expand(),
             page_order: default_page_order(),
             hidden_pages: Vec::new(),
             water_goal_ml: default_water_goal_ml(),
             media_exclusions: Vec::new(),
-            sound_enabled: true,
+            sound_enabled: false,
             sound_volume: default_sound_volume(),
             sound_interface: true,
             sound_reminders: true,
-            location_opt_in: true,
+            location_opt_in: false,
             reduce_transparency: false,
             glow_enabled: true,
             parallax_enabled: true,
@@ -608,6 +629,16 @@ impl Default for LumenSettings {
             calendar_google_client_id: String::new(),
             calendar_microsoft_client_id: String::new(),
             calendar_writeback_tasks: false,
+            notifications_enabled: false,
+            hide_from_screen_sharing: true,
+            screen_share_notice_shown: false,
+            update_check_enabled: true,
+            onboarding_done: false,
+            onboarding_step: 0,
+            city_confirmed: false,
+            city_prompt_dismissed_until: None,
+            last_seen_update_tag: None,
+            coach_marks_done: false,
         }
     }
 }
@@ -659,6 +690,7 @@ impl LumenSettings {
         self.position_offset_x = self.position_offset_x.clamp(-400, 400);
         self.water_goal_ml = self.water_goal_ml.clamp(250, 10_000);
         self.sound_volume = self.sound_volume.clamp(0, 100);
+        self.onboarding_step = self.onboarding_step.min(7);
         if self.dev_pulse_ports.is_empty() {
             self.dev_pulse_ports = default_dev_pulse_ports();
         }
@@ -756,6 +788,46 @@ impl LumenSettings {
     }
 }
 
+/// Sanitizes runtime log lines before diagnostic export by masking local user directories,
+/// query strings, and bearer/token-like literals (`P7 / P11`).
+#[must_use]
+pub fn sanitize_diagnostic_log(raw_log: &str) -> String {
+    raw_log
+        .lines()
+        .map(|line| {
+            let mut out = String::with_capacity(line.len());
+            let lower = line.to_ascii_lowercase();
+            let mut cursor = 0usize;
+            while let Some(rel) = lower[cursor..].find("\\users\\") {
+                let start = cursor + rel;
+                out.push_str(&line[cursor..start]);
+                out.push_str("\\Users\\<user>\\");
+                let after = start + "\\users\\".len();
+                let next_sep = line[after..]
+                    .find(['\\', '/', ' ', '"', '\''])
+                    .map(|idx| after + idx + 1)
+                    .unwrap_or(line.len());
+                cursor = next_sep;
+            }
+            out.push_str(&line[cursor..]);
+
+            if let Some(q_idx) = out.find('?') {
+                let prefix = out[..q_idx].to_string();
+                let query_lower = out[q_idx..].to_ascii_lowercase();
+                if query_lower.contains("token")
+                    || query_lower.contains("code")
+                    || query_lower.contains("secret")
+                    || query_lower.contains("key")
+                {
+                    return format!("{prefix}?<redacted>");
+                }
+            }
+            out
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -851,5 +923,30 @@ mod tests {
 
         machine.apply(IslandEvent::RestoreNormal);
         assert_eq!(machine.snapshot().state, IslandState::Idle);
+    }
+
+    #[test]
+    fn launch_pack_defaults_keep_sensitive_sensors_off_until_opted_in() {
+        let defaults = LumenSettings::default();
+        assert!(!defaults.location_opt_in);
+        assert!(!defaults.sound_enabled);
+        assert!(!defaults.notifications_enabled);
+        assert!(defaults.hide_from_screen_sharing);
+        assert!(defaults.start_with_windows);
+        assert!(defaults.update_check_enabled);
+        assert!(!defaults.onboarding_done);
+        assert_eq!(defaults.onboarding_step, 0);
+        assert!(!defaults.city_confirmed);
+        assert!(defaults.city_prompt_dismissed_until.is_none());
+        assert!(!defaults.screen_share_notice_shown);
+        assert!(!defaults.coach_marks_done);
+        assert!(defaults.last_seen_update_tag.is_none());
+
+        let sanitized = sanitize_diagnostic_log(
+            r"[2026-11-28] Opened C:\Users\Alice\AppData\Roaming\Lumen\lumen.log?token=secret123",
+        );
+        assert!(!sanitized.contains("Alice"));
+        assert!(!sanitized.contains("secret123"));
+        assert!(sanitized.contains(r"\Users\<user>\"));
     }
 }

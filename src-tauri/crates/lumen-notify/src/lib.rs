@@ -16,7 +16,7 @@ pub struct NotificationPrivacyConfig {
 impl Default for NotificationPrivacyConfig {
     fn default() -> Self {
         Self {
-            enabled: true,
+            enabled: false,
             hide_previews: false,
             quiet_during_fullscreen: true,
             respect_focus_assist: true,
@@ -502,6 +502,22 @@ mod platform {
         let has_wpn = wpndatabase_path().is_some();
         if has_wpn {
             return false;
+        }
+        let Ok(listener) = UserNotificationListener::Current() else {
+            return false;
+        };
+        let Ok(op) = listener.RequestAccessAsync() else {
+            return false;
+        };
+        matches!(op.join(), Ok(UserNotificationListenerAccessStatus::Allowed))
+    }
+
+    /// Probes whether Windows notification mirror access is currently available without
+    /// touching wpndatabase or WinRT before the user explicitly opts in (`Privacy > Opt-in`).
+    #[must_use]
+    pub fn request_listener_access() -> bool {
+        if let Some(path) = wpndatabase_path() {
+            return std::fs::File::open(path).is_ok();
         }
         let Ok(listener) = UserNotificationListener::Current() else {
             return false;
@@ -998,6 +1014,11 @@ mod platform {
         false
     }
 
+    #[must_use]
+    pub const fn request_listener_access() -> bool {
+        false
+    }
+
     #[derive(Debug, Default)]
     pub struct SystemNotificationWatcher;
 
@@ -1013,7 +1034,10 @@ mod platform {
     }
 }
 
-pub use platform::{SystemNotificationWatcher, is_focus_assist_quiet, listener_access_available};
+pub use platform::{
+    SystemNotificationWatcher, is_focus_assist_quiet, listener_access_available,
+    request_listener_access,
+};
 
 #[cfg(test)]
 mod tests {
@@ -1039,8 +1063,15 @@ mod tests {
     }
 
     #[test]
+    fn defaults_to_disabled_until_user_opts_in() {
+        let cfg = NotificationPrivacyConfig::default();
+        assert!(!cfg.enabled);
+    }
+
+    #[test]
     fn enforces_allow_deny_and_quiet_rules() {
         let cfg = NotificationPrivacyConfig {
+            enabled: true,
             deny_list: vec!["spam".into()],
             allow_list: vec!["slack".into(), "whatsapp".into()],
             ..Default::default()

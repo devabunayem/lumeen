@@ -9,6 +9,7 @@ use lumen_core::calendar_parser::{ParsedQuickAdd, parse_quick_add};
 use lumen_core::focus_engine::{FocusConfig, FocusEngine, FocusFlowState, PrayerArrivalMode};
 use lumen_core::{
     IslandMachine, LumenSettings, PomodoroController, PomodoroPhase, PomodoroSnapshot,
+    sanitize_diagnostic_log,
 };
 use lumen_media::sounds::{SoundSilenceContext, UiSoundName, try_play_ui_sound};
 use lumen_media::{
@@ -19,6 +20,7 @@ use lumen_media::{
 use lumen_notify::{
     NotificationPopup, NotificationPrivacyConfig, SystemNotificationWatcher,
     filter_captured_notification, filter_notification, is_focus_assist_quiet,
+    request_listener_access,
 };
 use lumen_plugins::{LoadedPlugin, discover_plugins};
 use lumen_prayer::{
@@ -44,12 +46,14 @@ use lumen_windows::{
     capture_screen_to_png, check_dev_ports, classify_and_mask_clipboard, classify_clipboard_kind,
     clear_clipboard_if_matching, clipboard_preview_text, compute_pill_screen_rect,
     compute_top_center_position, cursor_screen_pos, fetch_open_meteo_weather,
-    get_windows_location_opt_in, is_autostart_enabled, is_camera_access_allowed, is_caps_lock_on,
-    is_keep_awake, is_other_app_fullscreen, launch_screen_recording, launch_snipping_screenshot,
-    lock_workstation, ocr_screen_to_clipboard, open_camera_privacy_settings, open_shell_target,
-    pick_shelf_files, privacy_device_status, quick_radios_status, read_clipboard_text,
-    set_autostart_enabled, set_click_through, set_keep_awake, set_window_bounds_atomic,
-    toggle_radio_kind, write_clipboard_text,
+    get_windows_location_opt_in, is_camera_access_allowed, is_caps_lock_on, is_keep_awake,
+    is_other_app_fullscreen, is_screen_capture_active, is_windows_toast_notifications_enabled,
+    launch_screen_recording, launch_snipping_screenshot, lock_workstation, ocr_screen_to_clipboard,
+    open_camera_privacy_settings, open_shell_target, open_windows_location_settings,
+    open_windows_notification_settings, pick_shelf_files, privacy_device_status,
+    quick_radios_status, read_clipboard_text, set_autostart_enabled, set_click_through,
+    set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture, toggle_radio_kind,
+    write_clipboard_text,
 };
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
@@ -559,20 +563,35 @@ fn prayer_get_schedule(state: State<'_, AppState>) -> Result<PrayerSchedule, Str
 }
 
 #[tauri::command]
-fn prayer_set_city(city_id: String, state: State<'_, AppState>) -> Result<PrayerSchedule, String> {
+fn prayer_set_city(
+    city_id: String,
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<PrayerSchedule, String> {
     let preset = BANGLADESH_CITIES
         .iter()
         .find(|c| c.id == city_id)
         .ok_or_else(|| format!("unknown Bangladesh city preset: {city_id}"))?;
-    let mut cfg = state
-        .prayer_config
-        .lock()
-        .map_err(|_| "prayer config mutex poisoned".to_string())?;
-    cfg.city_name = preset.name_en.into();
-    cfg.latitude = preset.latitude;
-    cfg.longitude = preset.longitude;
-    cfg.tz_offset_minutes = preset.tz_offset_minutes;
-    Ok(compute_prayer_schedule(Utc::now(), &cfg))
+    let schedule = {
+        let mut cfg = state
+            .prayer_config
+            .lock()
+            .map_err(|_| "prayer config mutex poisoned".to_string())?;
+        cfg.city_name = preset.name_en.into();
+        cfg.latitude = preset.latitude;
+        cfg.longitude = preset.longitude;
+        cfg.tz_offset_minutes = preset.tz_offset_minutes;
+        compute_prayer_schedule(Utc::now(), &cfg)
+    };
+    let _ = state.storage.set_kv("prayer_city_id", preset.id);
+    if let Ok(mut settings_guard) = state.settings.lock() {
+        settings_guard.city_confirmed = true;
+        settings_guard.city_prompt_dismissed_until = None;
+        let _ = settings_guard.save_to_path(&state.settings_path);
+        let _ = app.emit("lumen://settings-updated", &*settings_guard);
+    }
+    let _ = app.emit("lumen://prayer-updated", &schedule);
+    Ok(schedule)
 }
 
 fn focus_config_from_settings(settings: &LumenSettings) -> FocusConfig {
@@ -794,14 +813,71 @@ fn notify_get_config(state: State<'_, AppState>) -> Result<NotificationPrivacyCo
 #[tauri::command]
 fn notify_set_config(
     config: NotificationPrivacyConfig,
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<NotificationPrivacyConfig, String> {
-    let mut guard = state
-        .notify_config
-        .lock()
-        .map_err(|_| "notify config mutex poisoned".to_string())?;
-    *guard = config.clone();
+    {
+        let mut guard = state
+            .notify_config
+            .lock()
+            .map_err(|_| "notify config mutex poisoned".to_string())?;
+        *guard = config.clone();
+    }
+    if let Ok(mut settings_guard) = state.settings.lock()
+        && settings_guard.notifications_enabled != config.enabled
+    {
+        settings_guard.notifications_enabled = config.enabled;
+        let _ = settings_guard.save_to_path(&state.settings_path);
+        let _ = app.emit("lumen://settings-updated", &*settings_guard);
+    }
     Ok(config)
+}
+
+#[tauri::command]
+async fn notify_request_access(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let (toast_enabled, listener_ok) = tokio::task::spawn_blocking(|| {
+        (
+            is_windows_toast_notifications_enabled(),
+            request_listener_access(),
+        )
+    })
+    .await
+    .map_err(|e| format!("notification access probe failed: {e}"))?;
+
+    if toast_enabled && listener_ok {
+        if let Ok(mut cfg) = state.notify_config.lock() {
+            cfg.enabled = true;
+        }
+        if let Ok(mut guard) = state.settings.lock() {
+            guard.notifications_enabled = true;
+            let _ = guard.save_to_path(&state.settings_path);
+            let _ = app.emit("lumen://settings-updated", &*guard);
+        }
+        Ok("allowed".into())
+    } else {
+        if let Ok(mut cfg) = state.notify_config.lock() {
+            cfg.enabled = false;
+        }
+        if let Ok(mut guard) = state.settings.lock() {
+            guard.notifications_enabled = false;
+            let _ = guard.save_to_path(&state.settings_path);
+            let _ = app.emit("lumen://settings-updated", &*guard);
+        }
+        Ok("denied".into())
+    }
+}
+
+#[tauri::command]
+fn system_open_notification_settings() -> Result<(), String> {
+    open_windows_notification_settings()
+}
+
+#[tauri::command]
+fn system_open_location_settings() -> Result<(), String> {
+    open_windows_location_settings()
 }
 
 #[tauri::command]
@@ -894,7 +970,9 @@ fn settings_update(
         .clone();
 
     let mut autostart_warning = None;
-    if clean.start_with_windows != prev.start_with_windows {
+    let should_apply_autostart = clean.start_with_windows != prev.start_with_windows
+        || (!prev.onboarding_done && clean.onboarding_done && clean.start_with_windows);
+    if should_apply_autostart {
         let exe_path = std::env::current_exe()
             .ok()
             .and_then(|p| p.to_str().map(ToOwned::to_owned))
@@ -919,11 +997,30 @@ fn settings_update(
     if let Ok(mut cfg) = state.config.lock() {
         cfg.hide_in_fullscreen = clean.hide_in_fullscreen;
     }
+    if let Ok(mut ncfg) = state.notify_config.lock() {
+        ncfg.enabled = clean.notifications_enabled;
+    }
     if let Ok(mut machine) = state.machine.lock() {
         machine.set_minimal_mode(clean.minimal_notch);
     }
     if let Ok(mut guard) = state.settings.lock() {
         *guard = clean.clone();
+    }
+
+    #[cfg(windows)]
+    if clean.hide_from_screen_sharing != prev.hide_from_screen_sharing {
+        if let Some(island_win) = app.get_webview_window("island")
+            && let Ok(hwnd) = island_win.hwnd()
+        {
+            let _ =
+                set_window_exclude_from_capture(hwnd.0 as isize, clean.hide_from_screen_sharing);
+        }
+        if let Some(settings_win) = app.get_webview_window("settings")
+            && let Ok(hwnd) = settings_win.hwnd()
+        {
+            let _ =
+                set_window_exclude_from_capture(hwnd.0 as isize, clean.hide_from_screen_sharing);
+        }
     }
 
     let next_focus_cfg = focus_config_from_settings(&clean);
@@ -973,7 +1070,12 @@ async fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
         return Ok(());
     }
 
-    WebviewWindowBuilder::new(
+    let hide_share = app
+        .try_state::<AppState>()
+        .and_then(|st| st.settings.lock().ok().map(|s| s.hide_from_screen_sharing))
+        .unwrap_or(true);
+
+    let win = WebviewWindowBuilder::new(
         &app,
         "settings",
         WebviewUrl::App("index.html?window=settings".into()),
@@ -986,6 +1088,12 @@ async fn open_settings_window(app: tauri::AppHandle) -> Result<(), String> {
     .transparent(false)
     .build()
     .map_err(|e| format!("failed to open settings window: {e}"))?;
+
+    #[cfg(windows)]
+    if hide_share && let Ok(hwnd) = win.hwnd() {
+        let _ = set_window_exclude_from_capture(hwnd.0 as isize, true);
+    }
+    let _ = win;
 
     Ok(())
 }
@@ -1279,7 +1387,7 @@ async fn sync_auto_location_if_enabled(app: &tauri::AppHandle) -> Option<(String
         .settings
         .lock()
         .map(|s| s.location_opt_in)
-        .unwrap_or(true);
+        .unwrap_or(false);
     if !location_opt_in {
         return None;
     }
@@ -1301,7 +1409,15 @@ async fn weather_get_current(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<OpenMeteoWeather, String> {
-    let _ = sync_auto_location_if_enabled(&app).await;
+    let (location_opt_in, onboarding_done, city_confirmed) = state
+        .settings
+        .lock()
+        .map(|s| (s.location_opt_in, s.onboarding_done, s.city_confirmed))
+        .unwrap_or((false, false, false));
+
+    if location_opt_in {
+        let _ = sync_auto_location_if_enabled(&app).await;
+    }
 
     let (city_name, lat, lon) = {
         let cfg = state
@@ -1319,6 +1435,11 @@ async fn weather_get_current(
     {
         cached.offline = false;
         return Ok(cached);
+    }
+
+    // Zero outbound weather network calls before onboarding finishes or the user opts into a city/location.
+    if !onboarding_done && !city_confirmed && !location_opt_in {
+        return Err("weather awaiting onboarding or city selection".into());
     }
 
     let city_clone = city_name.clone();
@@ -1842,6 +1963,208 @@ fn calendar_hub_delete_all_data(
 }
 
 #[tauri::command]
+fn onboarding_set_state(
+    step: u8,
+    done: bool,
+    coach_marks_done: Option<bool>,
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<LumenSettings, String> {
+    let mut updated = state
+        .settings
+        .lock()
+        .map_err(|_| "settings mutex poisoned".to_string())?
+        .clone();
+    let was_done = updated.onboarding_done;
+    updated.onboarding_step = step.min(7);
+    updated.onboarding_done = done;
+    if let Some(coach_done) = coach_marks_done {
+        updated.coach_marks_done = coach_done;
+    }
+    updated.normalize();
+
+    if !was_done && updated.onboarding_done && updated.start_with_windows {
+        let exe_path = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.to_str().map(ToOwned::to_owned))
+            .unwrap_or_default();
+        if !exe_path.is_empty() {
+            let _ = set_autostart_enabled(true, &exe_path);
+        }
+    }
+
+    updated.save_to_path(&state.settings_path)?;
+    if let Ok(mut guard) = state.settings.lock() {
+        *guard = updated.clone();
+    }
+    let _ = app.emit("lumen://settings-updated", &updated);
+    Ok(updated)
+}
+
+#[tauri::command]
+fn privacy_delete_all_data(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<LumenSettings, String> {
+    if let Ok(external_ids) = state.storage.calendar_hub_delete_all_data() {
+        for sid in external_ids {
+            let _ = delete_tokens(&sid);
+        }
+    }
+    state.storage.reset_all_data()?;
+
+    if let Ok(mut sec) = state.clipboard_secret.lock()
+        && let Some((secret, _, _)) = sec.take()
+    {
+        let _ = clear_clipboard_if_matching(&secret);
+    }
+    state
+        .clipboard_capture_paused
+        .store(false, Ordering::Relaxed);
+    let _ = app.emit("lumen://clipboard-paused-updated", false);
+
+    let base_dir = state
+        .settings_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."));
+    let _ = std::fs::remove_dir_all(base_dir.join("logs"));
+    let _ = std::fs::remove_dir_all(base_dir.join("captures"));
+    let _ = set_autostart_enabled(false, "");
+
+    let defaults = LumenSettings::default();
+    defaults.save_to_path(&state.settings_path)?;
+
+    if let Ok(mut cfg) = state.config.lock() {
+        cfg.hide_in_fullscreen = defaults.hide_in_fullscreen;
+    }
+    if let Ok(mut ncfg) = state.notify_config.lock() {
+        *ncfg = NotificationPrivacyConfig::default();
+    }
+    if let Ok(mut pcfg) = state.prayer_config.lock() {
+        *pcfg = PrayerConfig::default();
+    }
+    if let Ok(mut pref) = state.preferred_media_app.lock() {
+        *pref = None;
+    }
+    if let Ok(mut machine) = state.machine.lock() {
+        machine.set_minimal_mode(defaults.minimal_notch);
+    }
+    if let Ok(mut guard) = state.settings.lock() {
+        *guard = defaults.clone();
+    }
+
+    let focus_cfg = focus_config_from_settings(&defaults);
+    let pom_snap = if let Ok(mut pom) = state.pomodoro.lock() {
+        pom.update_config(focus_cfg.to_pomodoro_config(true));
+        pom.reset();
+        pom.snapshot()
+    } else {
+        PomodoroController::new(Default::default(), 0).snapshot()
+    };
+    if let Ok(mut fe) = state.focus_engine.lock() {
+        fe.update_config(focus_cfg);
+        fe.set_bound_task(None, None);
+        fe.dismiss_free_focus_prompt();
+        let focus_state = fe.snapshot(&pom_snap);
+        let _ = app.emit("lumen://focus-flow-updated", focus_state);
+    }
+
+    #[cfg(windows)]
+    {
+        if let Some(island_win) = app.get_webview_window("island")
+            && let Ok(hwnd) = island_win.hwnd()
+        {
+            let _ =
+                set_window_exclude_from_capture(hwnd.0 as isize, defaults.hide_from_screen_sharing);
+        }
+        if let Some(settings_win) = app.get_webview_window("settings")
+            && let Ok(hwnd) = settings_win.hwnd()
+        {
+            let _ =
+                set_window_exclude_from_capture(hwnd.0 as isize, defaults.hide_from_screen_sharing);
+        }
+    }
+
+    let _ = app.emit("lumen://settings-updated", &defaults);
+    let _ = app.emit("lumen://calendar-hub-updated", ());
+    if let Ok(pcfg) = state.prayer_config.lock() {
+        let _ = app.emit(
+            "lumen://prayer-updated",
+            compute_prayer_schedule(Utc::now(), &pcfg),
+        );
+    }
+    if let Ok(water) = state
+        .storage
+        .water_summary(Utc::now(), defaults.water_goal_ml, 4)
+    {
+        let _ = app.emit("lumen://water-updated", water);
+    }
+    let _ = app.emit(
+        "lumen://clipboard-updated",
+        ClipboardChipSnapshot {
+            display_text: String::new(),
+            sensitive: false,
+            raw_hash: String::new(),
+            has_content: false,
+        },
+    );
+    Ok(defaults)
+}
+
+#[tauri::command]
+fn privacy_export_logs(state: State<'_, AppState>) -> Result<String, String> {
+    let base_dir = state
+        .settings_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."));
+    let log_dir = base_dir.join("logs");
+    let settings = state.settings.lock().map(|s| s.clone()).unwrap_or_default();
+
+    let mut report = String::new();
+    report.push_str("=== Lumen Sanitized Diagnostics ===\n");
+    report.push_str(&format!("Version: v{}\n", env!("CARGO_PKG_VERSION")));
+    report.push_str(&format!("OS Arch: {}\n", std::env::consts::ARCH));
+    report.push_str(&format!("Exported UTC: {}\n", Utc::now().to_rfc3339()));
+    report.push_str(&format!(
+        "Flags: lang={} scale={} shape={} hideShare={} autoUpdate={} locOptIn={} notifyOptIn={} sound={}\n",
+        settings.language,
+        settings.scale,
+        settings.shape_style,
+        settings.hide_from_screen_sharing,
+        settings.update_check_enabled,
+        settings.location_opt_in,
+        settings.notifications_enabled,
+        settings.sound_enabled,
+    ));
+
+    for file_name in ["lumen.prev.log", "lumen.log"] {
+        let path = log_dir.join(file_name);
+        if let Ok(raw) = std::fs::read_to_string(&path) {
+            let lines: Vec<&str> = raw.lines().collect();
+            let start = lines.len().saturating_sub(200);
+            let tail = lines[start..].join("\n");
+            report.push_str(&format!(
+                "\n--- {file_name} (last {} lines) ---\n",
+                lines.len() - start
+            ));
+            report.push_str(&sanitize_diagnostic_log(&tail));
+            report.push('\n');
+        }
+    }
+
+    let exports_dir = base_dir.join("exports");
+    std::fs::create_dir_all(&exports_dir)
+        .map_err(|e| format!("failed to create exports directory: {e}"))?;
+    let export_path = exports_dir.join(format!(
+        "lumen-diagnostics-{}.txt",
+        Utc::now().format("%Y%m%d-%H%M%S")
+    ));
+    std::fs::write(&export_path, report)
+        .map_err(|e| format!("failed to write diagnostic export: {e}"))?;
+    Ok(export_path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 fn calendar_hub_open_external_url(url: String) -> Result<(), String> {
     let trimmed = url.trim();
     if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
@@ -2265,10 +2588,7 @@ pub fn run() {
             let _ = std::fs::create_dir_all(&plugins_dir);
 
             let settings_path = data_dir.join("settings.json");
-            let mut initial_settings = LumenSettings::load_from_path(&settings_path);
-            if !settings_path.exists() {
-                initial_settings.start_with_windows = is_autostart_enabled();
-            }
+            let initial_settings = LumenSettings::load_from_path(&settings_path);
 
             if let Ok(mut cfg) = shared_config.lock() {
                 cfg.hide_in_fullscreen = initial_settings.hide_in_fullscreen;
@@ -2332,9 +2652,23 @@ pub fn run() {
             .ok()
             .map(|(mgr, _warn)| mgr);
 
-            let shared_notify_config = Arc::new(Mutex::new(NotificationPrivacyConfig::default()));
+            let initial_notify_config = NotificationPrivacyConfig {
+                enabled: initial_settings.notifications_enabled,
+                ..Default::default()
+            };
+            let shared_notify_config = Arc::new(Mutex::new(initial_notify_config));
             let shared_notify_seq = Arc::new(Mutex::new(0u64));
             let shared_settings = Arc::new(Mutex::new(initial_settings.clone()));
+
+            let mut initial_prayer_config = PrayerConfig::default();
+            if let Ok(Some(saved_city_id)) = storage.get_kv("prayer_city_id")
+                && let Some(preset) = BANGLADESH_CITIES.iter().find(|c| c.id == saved_city_id)
+            {
+                initial_prayer_config.city_name = preset.name_en.into();
+                initial_prayer_config.latitude = preset.latitude;
+                initial_prayer_config.longitude = preset.longitude;
+                initial_prayer_config.tz_offset_minutes = preset.tz_offset_minutes;
+            }
 
             app.manage(AppState {
                 machine: Mutex::new(machine),
@@ -2342,7 +2676,7 @@ pub fn run() {
                 preferred_media_app: Arc::clone(&preferred_media_app),
                 media_stabilizer: Arc::clone(&shared_media_stabilizer),
                 storage: Arc::clone(&storage),
-                prayer_config: Mutex::new(PrayerConfig::default()),
+                prayer_config: Mutex::new(initial_prayer_config),
                 pomodoro: Arc::clone(&pomodoro),
                 notify_config: Arc::clone(&shared_notify_config),
                 notify_seq: Arc::clone(&shared_notify_seq),
@@ -2371,11 +2705,13 @@ pub fn run() {
             let _ = window.set_ignore_cursor_events(true);
             let _ = window.show();
 
-            // Immediately sync Windows Geolocation on startup for prayer, Iftar/Sehri, Qibla, and weather
-            let startup_loc_app = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                let _ = sync_auto_location_if_enabled(&startup_loc_app).await;
-            });
+            // Sync Windows Geolocation on startup ONLY if user explicitly opted in
+            if initial_settings.location_opt_in {
+                let startup_loc_app = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = sync_auto_location_if_enabled(&startup_loc_app).await;
+                });
+            }
 
             // System tray icon & menu (FR-WIN-7)
             let toggle_item =
@@ -2429,6 +2765,11 @@ pub fn run() {
             let own_hwnd = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
             #[cfg(not(windows))]
             let own_hwnd = 0isize;
+
+            #[cfg(windows)]
+            if initial_settings.hide_from_screen_sharing {
+                let _ = set_window_exclude_from_capture(own_hwnd, true);
+            }
 
             // Hit-test and click-through manager loop
             // Dynamically toggles WS_EX_TRANSPARENT on the overlay window:
@@ -2709,8 +3050,45 @@ pub fn run() {
                         }
                     }
 
-                    // Prayer schedule recomputation every 60s (and auto-location refresh every 30 min)
-                    if tick_count.is_multiple_of(3600) && !fullscreen {
+                    // First-time screen-share protection notice when OBS/capture runs (P9)
+                    if tick_count.is_multiple_of(4)
+                        && !fullscreen
+                        && let Some(st) = fs_window.try_state::<AppState>()
+                    {
+                        let should_probe = st
+                            .settings
+                            .lock()
+                            .map(|s| s.hide_from_screen_sharing && !s.screen_share_notice_shown)
+                            .unwrap_or(false);
+                        if should_probe
+                            && tokio::task::spawn_blocking(is_screen_capture_active)
+                                .await
+                                .unwrap_or(false)
+                        {
+                            let mut emitted_settings = None;
+                            if let Ok(mut guard) = st.settings.lock()
+                                && guard.hide_from_screen_sharing
+                                && !guard.screen_share_notice_shown
+                            {
+                                guard.screen_share_notice_shown = true;
+                                let _ = guard.save_to_path(&st.settings_path);
+                                emitted_settings = Some(guard.clone());
+                            }
+                            if let Some(updated) = emitted_settings {
+                                let _ = fs_window.emit("lumen://settings-updated", &updated);
+                                let _ = fs_window.emit("lumen://screen-share-notice", ());
+                            }
+                        }
+                    }
+
+                    // Prayer schedule recomputation every 60s (and auto-location refresh every 30 min if opted in)
+                    if tick_count.is_multiple_of(3600)
+                        && !fullscreen
+                        && fs_window
+                            .try_state::<AppState>()
+                            .and_then(|s| s.settings.lock().ok().map(|g| g.location_opt_in))
+                            .unwrap_or(false)
+                    {
                         let _ = sync_auto_location_if_enabled(fs_window.app_handle()).await;
                     } else if tick_count.is_multiple_of(120)
                         && !fullscreen
@@ -2782,7 +3160,8 @@ pub fn run() {
                 let mut last_snapshot: Option<MediaStateSnapshot> = None;
                 let mut half_tick: u64 = 0;
                 let mut last_sync_sec: u64 = 0;
-                let watcher = Arc::new(Mutex::new(SystemNotificationWatcher::new()));
+                let watcher: Arc<Mutex<Option<SystemNotificationWatcher>>> =
+                    Arc::new(Mutex::new(None));
 
                 loop {
                     half_tick = half_tick.wrapping_add(1);
@@ -2860,39 +3239,55 @@ pub fn run() {
                             }
                         }
 
-                        // Real-time Desktop + Browser Notification Sync with app logos
-                        let watcher_clone = Arc::clone(&watcher);
-                        if let Ok(captured) = tokio::task::spawn_blocking(move || {
-                            watcher_clone
-                                .lock()
-                                .map(|mut w| w.poll_new())
-                                .unwrap_or_default()
-                        })
-                        .await
-                            && !captured.is_empty()
-                        {
-                            let cfg = notify_cfg_ref.lock().map(|g| g.clone()).unwrap_or_default();
-                            let settings =
-                                settings_ref.lock().map(|g| g.clone()).unwrap_or_default();
-                            let is_fs = bg_fs_flag.load(Ordering::Relaxed);
-                            let silent = bg_silent_flag.load(Ordering::Relaxed);
-                            let quiet = is_focus_assist_quiet() || silent;
-                            for item in captured {
-                                let next_id = notify_seq_ref
+                        // Real-time Desktop + Browser Notification Sync (strictly lazy & opt-in)
+                        let notify_enabled = notify_cfg_ref
+                            .lock()
+                            .map(|cfg| cfg.enabled)
+                            .unwrap_or(false);
+                        if !notify_enabled {
+                            if let Ok(mut guard) = watcher.lock() {
+                                *guard = None;
+                            }
+                        } else {
+                            let watcher_clone = Arc::clone(&watcher);
+                            if let Ok(captured) = tokio::task::spawn_blocking(move || {
+                                watcher_clone
                                     .lock()
-                                    .map(|mut seq| {
-                                        *seq = seq.saturating_add(1);
-                                        *seq
+                                    .map(|mut opt| {
+                                        opt.get_or_insert_with(SystemNotificationWatcher::new)
+                                            .poll_new()
                                     })
-                                    .unwrap_or(1);
-                                if let Some(popup) =
-                                    filter_captured_notification(next_id, &item, &cfg, is_fs, quiet)
-                                {
-                                    let _ = media_window.emit("lumen://notification-popup", &popup);
-                                    if !silent {
-                                        let ctx =
-                                            build_sound_ctx(&settings, &pom_ref, is_fs, false);
-                                        let _ = try_play_ui_sound(UiSoundName::MailArrival, &ctx);
+                                    .unwrap_or_default()
+                            })
+                            .await
+                                && !captured.is_empty()
+                            {
+                                let cfg =
+                                    notify_cfg_ref.lock().map(|g| g.clone()).unwrap_or_default();
+                                let settings =
+                                    settings_ref.lock().map(|g| g.clone()).unwrap_or_default();
+                                let is_fs = bg_fs_flag.load(Ordering::Relaxed);
+                                let silent = bg_silent_flag.load(Ordering::Relaxed);
+                                let quiet = is_focus_assist_quiet() || silent;
+                                for item in captured {
+                                    let next_id = notify_seq_ref
+                                        .lock()
+                                        .map(|mut seq| {
+                                            *seq = seq.saturating_add(1);
+                                            *seq
+                                        })
+                                        .unwrap_or(1);
+                                    if let Some(popup) = filter_captured_notification(
+                                        next_id, &item, &cfg, is_fs, quiet,
+                                    ) {
+                                        let _ =
+                                            media_window.emit("lumen://notification-popup", &popup);
+                                        if !silent {
+                                            let ctx =
+                                                build_sound_ctx(&settings, &pom_ref, is_fs, false);
+                                            let _ =
+                                                try_play_ui_sound(UiSoundName::MailArrival, &ctx);
+                                        }
                                     }
                                 }
                             }
@@ -3042,7 +3437,13 @@ pub fn run() {
             shelf_pick_files,
             notify_get_config,
             notify_set_config,
+            notify_request_access,
             notify_push_test,
+            system_open_notification_settings,
+            system_open_location_settings,
+            onboarding_set_state,
+            privacy_delete_all_data,
+            privacy_export_logs,
             monitors_list,
             settings_get,
             settings_update,

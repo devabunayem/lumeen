@@ -798,6 +798,130 @@ mod win32 {
         open_shell_target("ms-settings:privacy-webcam")
     }
 
+    /// Opens Windows Notifications settings (`ms-settings:notifications`).
+    pub fn open_windows_notification_settings() -> Result<(), String> {
+        open_shell_target("ms-settings:notifications")
+    }
+
+    /// Opens Windows Location privacy settings (`ms-settings:privacy-location`).
+    pub fn open_windows_location_settings() -> Result<(), String> {
+        open_shell_target("ms-settings:privacy-location")
+    }
+
+    /// Checks whether Windows toast notifications are enabled for the current user in Registry (`HKCU\...\PushNotifications\ToastEnabled != 0`).
+    #[must_use]
+    pub fn is_windows_toast_notifications_enabled() -> bool {
+        use windows::Win32::System::Registry::{KEY_READ, REG_DWORD, REG_VALUE_TYPE};
+        let subkey =
+            HSTRING::from("Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications");
+        let val_name = HSTRING::from("ToastEnabled");
+        let mut root = HKEY::default();
+        let status = unsafe {
+            RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                PCWSTR(subkey.as_ptr()),
+                Some(0),
+                KEY_READ,
+                &mut root,
+            )
+        };
+        if status != ERROR_SUCCESS {
+            return true;
+        }
+        let mut value: u32 = 1;
+        let mut size: u32 = std::mem::size_of::<u32>() as u32;
+        let mut kind = REG_VALUE_TYPE::default();
+        let ok = unsafe {
+            RegQueryValueExW(
+                root,
+                PCWSTR(val_name.as_ptr()),
+                None,
+                Some(&mut kind),
+                Some((&mut value as *mut u32).cast()),
+                Some(&mut size),
+            ) == ERROR_SUCCESS
+                && kind == REG_DWORD
+        };
+        let _ = unsafe { RegCloseKey(root) };
+        if !ok {
+            return true;
+        }
+        value != 0
+    }
+
+    /// Excludes or includes an overlay HWND from Windows screen capture/recording (`WDA_EXCLUDEFROMCAPTURE` / `WDA_NONE`).
+    pub fn set_window_exclude_from_capture(raw_hwnd: isize, exclude: bool) -> bool {
+        if raw_hwnd == 0 {
+            return false;
+        }
+        use windows::Win32::UI::WindowsAndMessaging::{
+            SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
+        };
+        let affinity = if exclude {
+            WDA_EXCLUDEFROMCAPTURE
+        } else {
+            WDA_NONE
+        };
+        // SAFETY: Valid overlay HWND owned by the current process.
+        unsafe { SetWindowDisplayAffinity(HWND(raw_hwnd as *mut core::ffi::c_void), affinity) }
+            .is_ok()
+    }
+
+    /// Checks whether a dedicated screen capture or broadcasting process is currently running.
+    #[must_use]
+    pub fn is_screen_capture_active() -> bool {
+        use windows::Win32::Foundation::CloseHandle;
+        use windows::Win32::System::Diagnostics::ToolHelp::{
+            CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+            TH32CS_SNAPPROCESS,
+        };
+        const CAPTURE_EXES: &[&str] = &[
+            "obs64.exe",
+            "obs32.exe",
+            "obs.exe",
+            "streamlabs obs.exe",
+            "xsplit.core.exe",
+            "sharex.exe",
+            "snippingtool.exe",
+            "screenclippinghost.exe",
+            "bandicam.exe",
+            "camtasia.exe",
+            "loom.exe",
+            "fraps.exe",
+            "action.exe",
+        ];
+        unsafe {
+            let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+                return false;
+            };
+            let mut entry = PROCESSENTRY32W {
+                dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+                ..Default::default()
+            };
+            let mut found = false;
+            if Process32FirstW(snapshot, &mut entry).is_ok() {
+                loop {
+                    let len = entry
+                        .szExeFile
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(entry.szExeFile.len());
+                    let exe =
+                        String::from_utf16_lossy(&entry.szExeFile[..len]).to_ascii_lowercase();
+                    if CAPTURE_EXES.iter().any(|candidate| exe == *candidate) {
+                        found = true;
+                        break;
+                    }
+                    if Process32NextW(snapshot, &mut entry).is_err() {
+                        break;
+                    }
+                }
+            }
+            let _ = CloseHandle(snapshot);
+            found
+        }
+    }
+
     /// Checks active camera (ConsentStore `KEY_READ`) and real-time WASAPI active microphone capture sessions.
     #[must_use]
     pub fn privacy_device_status() -> (bool, bool) {
@@ -2091,6 +2215,28 @@ mod win32 {
         Ok(())
     }
 
+    pub fn open_windows_notification_settings() -> Result<(), String> {
+        Ok(())
+    }
+
+    pub fn open_windows_location_settings() -> Result<(), String> {
+        Ok(())
+    }
+
+    #[must_use]
+    pub const fn is_windows_toast_notifications_enabled() -> bool {
+        true
+    }
+
+    pub const fn set_window_exclude_from_capture(_raw_hwnd: isize, _exclude: bool) -> bool {
+        false
+    }
+
+    #[must_use]
+    pub const fn is_screen_capture_active() -> bool {
+        false
+    }
+
     pub fn lock_workstation() -> Result<(), String> {
         Ok(())
     }
@@ -2175,11 +2321,13 @@ pub use win32::{
     capture_screen_to_png, clear_clipboard_if_matching, cursor_screen_pos,
     fetch_open_meteo_weather, get_windows_location_opt_in, is_autostart_enabled,
     is_camera_access_allowed, is_caps_lock_on, is_keep_awake, is_other_app_fullscreen,
-    launch_screen_recording, launch_snipping_screenshot, lock_workstation, ocr_screen_to_clipboard,
-    open_camera_privacy_settings, open_shell_target, pick_shelf_files, privacy_device_status,
+    is_screen_capture_active, is_windows_toast_notifications_enabled, launch_screen_recording,
+    launch_snipping_screenshot, lock_workstation, ocr_screen_to_clipboard,
+    open_camera_privacy_settings, open_shell_target, open_windows_location_settings,
+    open_windows_notification_settings, pick_shelf_files, privacy_device_status,
     quick_radios_status, read_clipboard_text, set_autostart_enabled, set_click_through,
-    set_keep_awake, set_window_bounds_atomic, set_window_pill_region, toggle_radio_kind,
-    write_clipboard_text,
+    set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture,
+    set_window_pill_region, toggle_radio_kind, write_clipboard_text,
 };
 
 #[cfg(test)]

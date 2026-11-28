@@ -335,6 +335,49 @@ impl StorageRepo {
         })
     }
 
+    /// Erases all user-created rows across every Lumen table inside a single transaction,
+    /// leaving only the built-in `'local'` calendar source intact (`Privacy > Delete all my data`).
+    pub fn reset_all_data(&self) -> Result<(), String> {
+        let mut conn = self.conn.lock().map_err(|_| "storage lock poisoned")?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("reset transaction start failed: {e}"))?;
+        for table in [
+            "tasks",
+            "activity_log",
+            "water_log",
+            "shelf_items",
+            "lyrics_cache",
+            "pomodoro_sessions",
+            "calendar_events",
+            "weather_cache",
+            "time_ledger",
+            "kv_state",
+            "reminders",
+            "clipboard_history",
+            "calendar_tasks",
+            "calendar_reminders",
+            "calendar_events_v2",
+            "focus_sessions",
+            "day_marks",
+            "calendar_sources",
+        ] {
+            tx.execute(&format!("DELETE FROM {table}"), [])
+                .map_err(|e| format!("failed clearing {table}: {e}"))?;
+        }
+        let now = Utc::now().to_rfc3339();
+        tx.execute(
+            "INSERT INTO calendar_sources (id, provider, account_label, connected, created_at)
+             VALUES ('local', 'local', 'Local calendar', 1, ?1)",
+            params![now],
+        )
+        .map_err(|e| format!("restore local calendar source failed: {e}"))?;
+        tx.commit()
+            .map_err(|e| format!("reset transaction commit failed: {e}"))?;
+        let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        Ok(())
+    }
+
     pub fn list_tasks(&self) -> Result<Vec<TaskItem>, String> {
         let conn = self.conn.lock().map_err(|_| "storage lock poisoned")?;
         let mut stmt = conn
@@ -1183,7 +1226,7 @@ impl StorageRepo {
         let mut stmt = conn
             .prepare(
                 "SELECT start_at, end_at FROM focus_sessions
-                 WHERE kind = 'focus' AND completed = 1 AND start_at >= ?1 AND end_at IS NOT NULL",
+                 WHERE kind = 'focus' AND completed = 1 AND end_at IS NOT NULL AND end_at >= ?1",
             )
             .map_err(|e| format!("daily focus query failed: {e}"))?;
         let rows = stmt
@@ -1914,5 +1957,38 @@ mod tests {
                 assert!(res.is_err());
             }
         }
+    }
+
+    #[test]
+    fn reset_all_data_wipes_user_tables_and_keeps_local_source() {
+        use chrono::Datelike;
+        let repo = StorageRepo::open_in_memory().expect("db");
+        let now = Utc::now();
+        repo.add_shelf_item("text", "secret note", 10)
+            .expect("shelf");
+        let _ = repo.log_water(250, now, 2000, 4).expect("water");
+        let _ = repo
+            .record_clipboard_entry("hello", "hello", "text", "hash-1", 10)
+            .expect("clip");
+        let _ = repo
+            .calendar_hub_add_task("Task A", None, None, Some(15), false)
+            .expect("cal_task");
+
+        repo.reset_all_data().expect("reset");
+
+        assert!(repo.list_shelf().expect("shelf empty").is_empty());
+        assert_eq!(repo.water_summary(now, 2000, 4).expect("water").today_ml, 0);
+        assert!(
+            repo.list_clipboard_history(10)
+                .expect("clip empty")
+                .is_empty()
+        );
+        let snap = repo
+            .calendar_hub_snapshot(now.year(), now.month())
+            .expect("calendar hub snapshot");
+        assert!(snap.tasks.is_empty());
+        assert_eq!(snap.sources.len(), 1);
+        assert_eq!(snap.sources[0].id, "local");
+        assert!(snap.sources[0].connected);
     }
 }
