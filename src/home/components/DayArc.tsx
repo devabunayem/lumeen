@@ -53,6 +53,8 @@ export interface DayArcProps {
   weatherLoading?: boolean;
   weatherError?: string | null;
   locationNotSet?: boolean;
+  locationDenied?: boolean;
+  cityPromptDismissed?: boolean;
   tasbih: TasbihState;
   zoomMode: ArcZoomMode;
   language: "en" | "bn";
@@ -62,6 +64,9 @@ export interface DayArcProps {
   isVisible: boolean;
   onToggleZoom: () => void;
   onSelectCity?: (cityId: string) => void;
+  onDismissCityPrompt?: () => void;
+  onOpenLocationSettings?: () => void;
+  onRetryWeather?: () => void;
   onOpenPrayer?: () => void;
   onOpenAgenda: () => void;
   onIncrementTasbih: () => void;
@@ -95,6 +100,8 @@ export function DayArc({
   weatherLoading = false,
   weatherError = null,
   locationNotSet = false,
+  locationDenied = false,
+  cityPromptDismissed = false,
   tasbih,
   zoomMode,
   language,
@@ -104,6 +111,9 @@ export function DayArc({
   isVisible,
   onToggleZoom,
   onSelectCity,
+  onDismissCityPrompt,
+  onOpenLocationSettings,
+  onRetryWeather,
   onOpenPrayer,
   onOpenAgenda,
   onIncrementTasbih,
@@ -272,22 +282,34 @@ export function DayArc({
         </div>
         <div
           className="type-home-micro relative mt-0.5 max-w-[132px] truncate"
-          style={{ color: COLOR_TOKENS.arcTimeMuted }}
+          style={{
+            color: weatherError ? COLOR_TOKENS.accentOrange : COLOR_TOKENS.arcTimeMuted,
+          }}
         >
           <span>{formatDigits(subline, banglaDigits)}</span>
-          {onSelectCity && cities.length > 1 && (
-            <select
-              aria-label={language === "bn" ? "শহর পরিবর্তন করুন" : "Switch prayer city"}
-              value={activeCityId}
-              onChange={(e) => onSelectCity(e.target.value)}
+          {weatherError && onRetryWeather ? (
+            <button
+              type="button"
+              onClick={onRetryWeather}
+              aria-label={msg.home.scenes.retry}
               className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-            >
-              {cities.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {language === "bn" ? c.name_bn : c.name_en}
-                </option>
-              ))}
-            </select>
+            />
+          ) : (
+            onSelectCity &&
+            cities.length > 1 && (
+              <select
+                aria-label={language === "bn" ? "শহর পরিবর্তন করুন" : "Switch prayer city"}
+                value={activeCityId}
+                onChange={(e) => onSelectCity(e.target.value)}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              >
+                {cities.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {language === "bn" ? c.name_bn : c.name_en}
+                  </option>
+                ))}
+              </select>
+            )
           )}
         </div>
       </div>
@@ -303,6 +325,7 @@ export function DayArc({
       data-testid="day-arc-section"
       data-night={geometry.isNightMode ? "true" : "false"}
       data-zoom={zoomMode}
+      data-location-unset={locationNotSet ? "true" : "false"}
       className="relative z-10 mt-[4px] h-[126px] w-full select-none"
     >
       {/* Hidden accessible list alternative */}
@@ -406,6 +429,67 @@ export function DayArc({
         )}
       </div>
 
+      {/* Top-center Set your city dashed calm banner when location off/denied (P1) */}
+      {locationNotSet && !cityPromptDismissed && (
+        <div
+          data-testid="day-arc-set-city-banner"
+          className="pointer-events-auto absolute top-[2px] left-1/2 z-20 flex h-[22px] -translate-x-1/2 items-center gap-1.5 rounded-full border border-dashed px-2.5 text-[10.5px] whitespace-nowrap"
+          style={{
+            background: COLOR_TOKENS.chipGlassBg,
+            borderColor: COLOR_TOKENS.arcTimeMuted,
+            color: COLOR_TOKENS.textPrimary,
+          }}
+        >
+          <span>{msg.home.arc.setCityBanner}</span>
+          {onSelectCity && cities.length > 1 ? (
+            <label
+              className="relative cursor-pointer font-semibold"
+              style={{ color: COLOR_TOKENS.accentBlue }}
+            >
+              <span>{msg.home.arc.setCityChoose}</span>
+              <select
+                aria-label={msg.home.arc.setCityBanner}
+                defaultValue=""
+                onChange={(e) => {
+                  if (e.target.value) onSelectCity(e.target.value);
+                }}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              >
+                <option value="" disabled>
+                  {msg.home.arc.setCityChoose}
+                </option>
+                {cities.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {language === "bn" ? c.name_bn : c.name_en}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {locationDenied && onOpenLocationSettings && (
+            <button
+              type="button"
+              onClick={onOpenLocationSettings}
+              className="cursor-pointer font-medium"
+              style={{ color: COLOR_TOKENS.accentOrange }}
+            >
+              {msg.home.arc.openLocationSettings}
+            </button>
+          )}
+          {onDismissCityPrompt && (
+            <button
+              type="button"
+              data-testid="day-arc-set-city-dismiss"
+              onClick={onDismissCityPrompt}
+              className="cursor-pointer"
+              style={{ color: COLOR_TOKENS.arcTimeMuted }}
+            >
+              {msg.home.arc.notNow}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Right corner weather block */}
       <div className="pointer-events-auto absolute top-0 right-0 z-20 w-[136px]">
         {renderWeatherRight()}
@@ -437,6 +521,7 @@ export function DayArc({
           stroke={COLOR_TOKENS.arcTrack}
           strokeWidth={2}
           strokeLinecap="round"
+          strokeDasharray={locationNotSet ? "5 5" : undefined}
         />
 
         {/* Glow progress curve */}
@@ -455,6 +540,7 @@ export function DayArc({
           stroke={progressColor}
           strokeWidth={3}
           strokeLinecap="round"
+          strokeDasharray={locationNotSet ? "4 4" : undefined}
         />
 
         {/* Dotted vertical guide lines + labels */}

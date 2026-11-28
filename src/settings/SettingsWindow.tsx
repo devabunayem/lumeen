@@ -12,6 +12,7 @@ import {
   type NotificationPrivacyConfig,
   notifyGetConfig,
   notifyPushTest,
+  notifyRequestAccess,
   notifySetConfig,
   onboardingSetState,
   pluginsList,
@@ -20,6 +21,8 @@ import {
   privacyExportLogs,
   settingsGet,
   settingsUpdate,
+  subscribeSettingsNavigate,
+  systemOpenNotificationSettings,
 } from "../lib/ipc";
 import { DEFAULT_SETTINGS, type LumenSettings } from "./index";
 
@@ -47,17 +50,38 @@ export interface SettingsWindowProps {
   onReloadPlugins?: () => void;
 }
 
+const VALID_SECTIONS: ReadonlyArray<SettingsSection> = [
+  "general",
+  "appearance",
+  "pages",
+  "notifications",
+  "widgets",
+  "plugins",
+  "privacy",
+  "about",
+];
+
+function resolveInitialSection(): SettingsSection {
+  if (typeof window === "undefined") {
+    return "general";
+  }
+  const param = new URLSearchParams(window.location.search).get("section");
+  return param && VALID_SECTIONS.includes(param as SettingsSection)
+    ? (param as SettingsSection)
+    : "general";
+}
+
 export function SettingsWindow({
   initialSettings,
   onSettingsCommitted,
   pluginCards = [],
   onReloadPlugins,
 }: SettingsWindowProps) {
-  const [section, setSection] = useState<SettingsSection>("general");
+  const [section, setSection] = useState<SettingsSection>(resolveInitialSection);
   const [settings, setSettings] = useState<LumenSettings>(initialSettings ?? DEFAULT_SETTINGS);
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
   const [notifyCfg, setNotifyCfg] = useState<NotificationPrivacyConfig>({
-    enabled: true,
+    enabled: initialSettings?.notificationsEnabled ?? false,
     hide_previews: false,
     quiet_during_fullscreen: true,
     respect_focus_assist: true,
@@ -66,6 +90,7 @@ export function SettingsWindow({
     masked_keywords: ["otp", "pin", "code", "password", "tk", "bdt"],
     suppress_native_toast: false,
   });
+  const [notifyDenied, setNotifyDenied] = useState(false);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [warningBanner, setWarningBanner] = useState<string | null>(null);
   const [discoveredPlugins, setDiscoveredPlugins] = useState<LoadedPlugin[]>([]);
@@ -87,6 +112,18 @@ export function SettingsWindow({
     void monitorsList().then(setMonitors);
     void notifyGetConfig().then((cfg) => cfg && setNotifyCfg(cfg));
     void pluginsList().then(setDiscoveredPlugins);
+
+    let unlistenNav: (() => void) | undefined;
+    void subscribeSettingsNavigate((sec) => {
+      if (VALID_SECTIONS.includes(sec as SettingsSection)) {
+        setSection(sec as SettingsSection);
+      }
+    }).then((fn) => {
+      unlistenNav = fn;
+    });
+    return () => {
+      unlistenNav?.();
+    };
   }, [initialSettings]);
 
   const effectivePlugins =
@@ -119,6 +156,17 @@ export function SettingsWindow({
   const [exportPathNotice, setExportPathNotice] = useState<string | null>(null);
 
   const commitNotify = async (next: NotificationPrivacyConfig) => {
+    if (next.enabled && !notifyCfg.enabled) {
+      const access = await notifyRequestAccess();
+      if (access === "denied") {
+        setNotifyDenied(true);
+        return;
+      }
+      setNotifyDenied(false);
+    }
+    if (!next.enabled) {
+      setNotifyDenied(false);
+    }
     setNotifyCfg(next);
     const saved = await notifySetConfig(next);
     if (saved) {
@@ -1189,6 +1237,38 @@ export function SettingsWindow({
                       onChange={(v) => void commitNotify({ ...notifyCfg, enabled: v })}
                     />
                   </AppleRow>
+
+                  {notifyDenied && (
+                    <div
+                      data-testid="notify-denied-banner"
+                      className="space-y-2 bg-[#1c150c] px-4 py-3 text-xs"
+                    >
+                      <div className="font-semibold text-[#ff9f0a]">
+                        {msg.home.scenes.notifyDeniedTitle}
+                      </div>
+                      <ul className="m-0 list-none space-y-0.5 p-0 text-[11px] text-[#d1d1d6]">
+                        <li>{msg.home.scenes.notifyDeniedStep1}</li>
+                        <li>{msg.home.scenes.notifyDeniedStep2}</li>
+                        <li>{msg.home.scenes.notifyDeniedStep3}</li>
+                      </ul>
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => void systemOpenNotificationSettings()}
+                          className="cursor-pointer rounded-lg border-0 bg-[#0a84ff] px-3 py-1 text-[11px] font-semibold text-white"
+                        >
+                          {msg.home.scenes.openWindowsSettings}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void commitNotify({ ...notifyCfg, enabled: true })}
+                          className="cursor-pointer rounded-lg border-0 bg-[#2c2c2e] px-3 py-1 text-[11px] font-medium text-white"
+                        >
+                          {msg.home.scenes.retry}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <AppleRow
                     label="Hide Previews"

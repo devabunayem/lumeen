@@ -141,6 +141,7 @@ export function WaterCard({
       {/* Animated water vessel visualization */}
       <div
         data-testid="water-liquid-visual"
+        data-empty={water.today_ml <= 0 ? "true" : "false"}
         aria-hidden="true"
         className="relative w-[36px] shrink-0 self-stretch overflow-hidden rounded-[12px]"
         style={{
@@ -148,12 +149,18 @@ export function WaterCard({
           border: `1px solid ${COLOR_TOKENS.chipGlassBorder}`,
         }}
       >
+        {water.today_ml <= 0 && (
+          <div className="pointer-events-none absolute inset-x-1 bottom-2 flex flex-col items-center gap-1 opacity-45">
+            <div className="h-[1px] w-full border-t border-dashed border-white/40" />
+          </div>
+        )}
         <div
           className={`absolute inset-x-0 bottom-0 h-full ${
             reduceMotion ? "" : "transition-transform duration-500 ease-out"
           }`}
           style={{
-            transform: `translate3d(0, ${(1 - (pct <= 0 ? 0.18 : 0.18 + (pct / 100) * 0.82)) * 100}%, 0)`,
+            transform: `translate3d(0, ${(1 - (water.today_ml <= 0 ? 0 : 0.14 + (pct / 100) * 0.86)) * 100}%, 0)`,
+            opacity: water.today_ml <= 0 ? 0 : 1,
           }}
         >
           {/* Back slow liquid wave crest */}

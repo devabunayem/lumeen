@@ -42,6 +42,8 @@ export interface HomePageProps {
   weatherLoading?: boolean;
   weatherError?: string | null;
   locationNotSet?: boolean;
+  locationDenied?: boolean;
+  cityPromptDismissed?: boolean;
   tasbih: TasbihState;
   ledger: TimeLedgerState | null;
   clipboard: ClipboardChipSnapshot | null;
@@ -82,6 +84,9 @@ export interface HomePageProps {
   onIncrementTasbih: () => void;
   onResetTasbih: () => void;
   onSelectPrayerCity?: (cityId: string) => void;
+  onDismissCityPrompt?: () => void;
+  onOpenLocationSettings?: () => void;
+  onRetryWeather?: () => void;
   onMediaPlayPause: () => void;
   onMediaPrev: () => void;
   onMediaNext: () => void;
@@ -172,6 +177,8 @@ export function HomePage(props: HomePageProps) {
         weatherLoading={props.weatherLoading}
         weatherError={props.weatherError}
         locationNotSet={props.locationNotSet}
+        locationDenied={props.locationDenied}
+        cityPromptDismissed={props.cityPromptDismissed}
         tasbih={props.tasbih}
         zoomMode={zoomMode}
         language={props.language}
@@ -181,6 +188,9 @@ export function HomePage(props: HomePageProps) {
         isVisible={props.isVisible}
         onToggleZoom={() => setZoomMode((z) => (z === "day" ? "next3h" : "day"))}
         onSelectCity={props.onSelectPrayerCity}
+        onDismissCityPrompt={props.onDismissCityPrompt}
+        onOpenLocationSettings={props.onOpenLocationSettings}
+        onRetryWeather={props.onRetryWeather}
         onOpenAgenda={() => props.onNavigateWidget("calendar_hub")}
         onIncrementTasbih={props.onIncrementTasbih}
         onResetTasbih={props.onResetTasbih}

@@ -1663,3 +1663,89 @@ export async function subscribeScreenShareNotice(onNotice: () => void): Promise<
     onNotice();
   });
 }
+
+export interface UpdateCheckResult {
+  available: boolean;
+  upToDate: boolean;
+  currentVersion: string;
+  latestTag: string;
+  releaseUrl: string;
+  manual: boolean;
+}
+
+export interface CrashRecoveryNotice {
+  recovered: boolean;
+  doubleCrash: boolean;
+  logPath: string;
+}
+
+export interface PauseStatePayload {
+  paused: boolean;
+  remainingSecs: number;
+}
+
+export async function appCheckForUpdates(manual = true): Promise<UpdateCheckResult | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<UpdateCheckResult>("app_check_for_updates", { manual });
+}
+
+export async function appGetCrashRecovery(): Promise<CrashRecoveryNotice | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<CrashRecoveryNotice | null>("app_get_crash_recovery");
+}
+
+export async function appDismissCrashRecovery(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("app_dismiss_crash_recovery");
+}
+
+export async function appReportProblem(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<string>("app_report_problem");
+}
+
+export async function appTogglePause1h(): Promise<PauseStatePayload | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<PauseStatePayload>("app_toggle_pause_1h");
+}
+
+export async function appGetPauseState(): Promise<PauseStatePayload | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<PauseStatePayload>("app_get_pause_state");
+}
+
+export async function subscribeUpdateCheckResult(
+  onResult: (result: UpdateCheckResult) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<UpdateCheckResult>("lumen://update-check-result", (event) => {
+    onResult(event.payload);
+  });
+}
+
+export async function subscribeCrashRecovery(
+  onNotice: (notice: CrashRecoveryNotice) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<CrashRecoveryNotice>("lumen://crash-recovery", (event) => {
+    onNotice(event.payload);
+  });
+}
+
+export async function subscribePauseChanged(
+  onPause: (payload: PauseStatePayload) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<PauseStatePayload>("lumen://pause-changed", (event) => {
+    onPause(event.payload);
+  });
+}
+
+export async function subscribeSettingsNavigate(
+  onNavigate: (section: string) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<string>("lumen://settings-navigate", (event) => {
+    onNavigate(event.payload);
+  });
+}

@@ -144,6 +144,10 @@
     "arc": {
       "tasbih": "তাসবিহ",
       "locationUnset": "ম্যানুয়াল শহর",
+      "setCityBanner": "শহর নির্বাচন করুন",
+      "setCityChoose": "বাছুন",
+      "notNow": "এখন নয়",
+      "openLocationSettings": "লোকেশন সেটিংস",
       "updatedAgo": "{{age}} আগে আপডেট",
       "clear": "পরিষ্কার",
       "cloudy": "মেঘলা",
@@ -188,6 +192,21 @@
       "focus": "ফোকাস",
       "copied": "কপি হয়েছে",
       "clipboard": "ক্লিপবোর্ড"
+    },
+    "scenes": {
+      "updateAvailable": "লুমেন {{tag}} পাওয়া গেছে",
+      "viewRelease": "রিলিজ দেখুন",
+      "upToDate": "সর্বশেষ সংস্করণ চলছে",
+      "crashRecovered": "লুমেন রিস্টার্ট হয়েছে · সব ডেটা নিরাপদ",
+      "crashRepeated": "বারবার ক্র্যাশ হয়েছে · লগ পাঠান",
+      "reportProblem": "রিপোর্ট",
+      "dismiss": "বন্ধ",
+      "notifyDeniedTitle": "লুমেনের জন্য উইন্ডোজ নোটিফিকেশন চালু করুন",
+      "notifyDeniedStep1": "১. Windows Settings → System → Notifications খুলুন",
+      "notifyDeniedStep2": "২. অ্যাপস ও ডেক্সটপ প্রেরকদের জন্য নোটিফিকেশন চালু করুন",
+      "notifyDeniedStep3": "৩. এখানে ফিরে এসে Retry চাপুন",
+      "openWindowsSettings": "উইন্ডোজ সেটিংস খুলুন",
+      "retry": "আবার চেষ্টা"
     }
   },
   "lumi": {

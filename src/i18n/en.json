@@ -144,6 +144,10 @@
     "arc": {
       "tasbih": "Tasbih",
       "locationUnset": "Manual city",
+      "setCityBanner": "Set your city",
+      "setCityChoose": "Choose",
+      "notNow": "Not now",
+      "openLocationSettings": "Windows location",
       "updatedAgo": "updated {{age}} ago",
       "clear": "clear",
       "cloudy": "cloudy",
@@ -188,6 +192,21 @@
       "focus": "Focus",
       "copied": "Copied",
       "clipboard": "Clipboard"
+    },
+    "scenes": {
+      "updateAvailable": "Lumen {{tag}} available",
+      "viewRelease": "View release",
+      "upToDate": "You're up to date",
+      "crashRecovered": "Lumen restarted · Data is safe",
+      "crashRepeated": "Repeated crash detected · Report logs",
+      "reportProblem": "Report",
+      "dismiss": "Dismiss",
+      "notifyDeniedTitle": "Turn on Windows notifications for Lumen",
+      "notifyDeniedStep1": "1. Open Windows Settings → System → Notifications",
+      "notifyDeniedStep2": "2. Turn notifications ON for apps and desktop senders",
+      "notifyDeniedStep3": "3. Come back here and click Retry",
+      "openWindowsSettings": "Open Windows settings",
+      "retry": "Retry"
     }
   },
   "lumi": {

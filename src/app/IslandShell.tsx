@@ -69,6 +69,14 @@ import {
   type OpenMeteoWeather,
   openSettingsWindow,
   pluginsList,
+  appDismissCrashRecovery,
+  appGetCrashRecovery,
+  appReportProblem,
+  type CrashRecoveryNotice,
+  type UpdateCheckResult,
+  subscribeCrashRecovery,
+  subscribeUpdateCheckResult,
+  systemOpenLocationSettings,
   pomodoroGetState,
   pomodoroSkip,
   type PomodoroSnapshot,
@@ -145,7 +153,7 @@ import {
   type WaterSummary,
   weatherGetCurrent,
 } from "../lib/ipc";
-import { DEFAULT_SETTINGS, type ActionGlowMode } from "../settings";
+import { DEFAULT_SETTINGS, type ActionGlowMode, type LumenSettings } from "../settings";
 import { LiveWaveform } from "../widgets/music/LiveWaveform";
 import { PluginHostWidget } from "../widgets/plugins/PluginHostWidget";
 import {
@@ -217,6 +225,7 @@ export interface IslandShellProps {
     calendarMicrosoftClientId?: string;
     calendarWritebackTasks?: boolean;
   }) => void;
+  onUpdateSettings?: (patch: Partial<LumenSettings>) => void;
   onShapeChange?: (next: ShapeStyle) => void;
   onOpenSettings?: () => void;
 }
@@ -279,6 +288,7 @@ export function IslandShell({
   locationOptIn = false,
   onboardingDone = true,
   cityConfirmed = false,
+  cityPromptDismissedUntil = null,
   chipFocusEnabled = true,
   chipLedgerEnabled = true,
   chipClipboardEnabled = true,
@@ -302,6 +312,7 @@ export function IslandShell({
   calendarMicrosoftClientId = DEFAULT_SETTINGS.calendarMicrosoftClientId,
   calendarWritebackTasks = DEFAULT_SETTINGS.calendarWritebackTasks,
   onUpdateCalendarSettings,
+  onUpdateSettings,
   onShapeChange,
   onOpenSettings,
 }: IslandShellProps) {
@@ -414,6 +425,9 @@ export function IslandShell({
   const [notifyExpanded, setNotifyExpanded] = useState(false);
   const [activeNowPlaying, setActiveNowPlaying] = useState<NowPlayingBannerItem | null>(null);
   const [activeReminderAlert, setActiveReminderAlert] = useState<ReminderAlertPayload | null>(null);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
+  const [updateNotice, setUpdateNotice] = useState<UpdateCheckResult | null>(null);
+  const [crashNotice, setCrashNotice] = useState<CrashRecoveryNotice | null>(null);
   const [activeLumiAction, setActiveLumiAction] = useState<{
     id: number;
     mood: LumiMood;
@@ -873,12 +887,19 @@ export function IslandShell({
         }
         if (!cancelled) {
           setWeatherLoading(true);
+          setWeatherError(null);
         }
-        return weatherGetCurrent();
+        return weatherGetCurrent().catch(() => {
+          if (!cancelled) {
+            setWeatherError("Offline");
+          }
+          return null;
+        });
       })
       .then((w) => {
         if (!cancelled && w) {
           setWeather(w);
+          setWeatherError(null);
         }
         return prayerGetSchedule();
       })
@@ -1186,6 +1207,29 @@ export function IslandShell({
       unlistenScreenShare?.();
     };
   }, [dispatch, msg.settings.privacyTab.screenShareNotice]);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) {
+      return;
+    }
+    let unlistenUpdate: (() => void) | undefined;
+    let unlistenCrash: (() => void) | undefined;
+    void appGetCrashRecovery().then((notice) => notice && setCrashNotice(notice));
+    void subscribeUpdateCheckResult((res) => {
+      setUpdateNotice(res);
+    }).then((fn) => {
+      unlistenUpdate = fn;
+    });
+    void subscribeCrashRecovery((notice) => {
+      setCrashNotice(notice);
+    }).then((fn) => {
+      unlistenCrash = fn;
+    });
+    return () => {
+      unlistenUpdate?.();
+      unlistenCrash?.();
+    };
+  }, []);
 
   const safePageIndex = Math.min(activePageIndex, Math.max(0, pages.length - 1));
   const activePage = pages[safePageIndex] ?? pages[0];
@@ -2202,6 +2246,28 @@ export function IslandShell({
                           }
                           weather={weather}
                           weatherLoading={weatherLoading}
+                          weatherError={weatherError}
+                          locationNotSet={!locationOptIn && !cityConfirmed}
+                          locationDenied={!locationOptIn}
+                          cityPromptDismissed={Boolean(
+                            cityPromptDismissedUntil &&
+                            Date.parse(cityPromptDismissedUntil) > nowDate.getTime(),
+                          )}
+                          onDismissCityPrompt={() => {
+                            const until = new Date(
+                              Date.now() + 7 * 24 * 60 * 60 * 1000,
+                            ).toISOString();
+                            onUpdateSettings?.({ cityPromptDismissedUntil: until });
+                          }}
+                          onOpenLocationSettings={() => void systemOpenLocationSettings()}
+                          onRetryWeather={() => {
+                            setWeatherLoading(true);
+                            setWeatherError(null);
+                            void weatherGetCurrent()
+                              .then((w) => w && setWeather(w))
+                              .catch(() => setWeatherError("Offline"))
+                              .finally(() => setWeatherLoading(false));
+                          }}
                           tasbih={tasbih}
                           ledger={ledger}
                           clipboard={clipboard}
@@ -3173,6 +3239,66 @@ export function IslandShell({
                     </motion.div>
                   )}
                 </AnimatePresence>
+
+                {(crashNotice || updateNotice) && (
+                  <div
+                    data-testid={crashNotice ? "crash-recovery-banner" : "update-available-banner"}
+                    onClick={(e) => e.stopPropagation()}
+                    className="pointer-events-auto absolute top-2 right-3 z-40 flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium shadow-md backdrop-blur-md"
+                    style={{
+                      background: "var(--surface-raised)",
+                      borderColor: crashNotice ? "var(--accent-orange)" : "var(--accent-blue)",
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    <span>
+                      {crashNotice
+                        ? crashNotice.doubleCrash
+                          ? msg.home.scenes.crashRepeated
+                          : msg.home.scenes.crashRecovered
+                        : updateNotice?.available
+                          ? msg.home.scenes.updateAvailable.replace(
+                              "{{tag}}",
+                              updateNotice.latestTag,
+                            )
+                          : msg.home.scenes.upToDate}
+                    </span>
+                    {crashNotice ? (
+                      <button
+                        type="button"
+                        onClick={() => void appReportProblem()}
+                        className="cursor-pointer font-semibold"
+                        style={{ color: "var(--accent-orange)" }}
+                      >
+                        {msg.home.scenes.reportProblem}
+                      </button>
+                    ) : updateNotice?.available ? (
+                      <button
+                        type="button"
+                        onClick={() => void calendarHubOpenExternalUrl(updateNotice.releaseUrl)}
+                        className="cursor-pointer font-semibold"
+                        style={{ color: "var(--accent-blue)" }}
+                      >
+                        {msg.home.scenes.viewRelease}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (crashNotice) {
+                          setCrashNotice(null);
+                          void appDismissCrashRecovery();
+                        } else {
+                          setUpdateNotice(null);
+                        }
+                      }}
+                      className="cursor-pointer"
+                      style={{ color: "var(--text-secondary)" }}
+                    >
+                      {msg.home.scenes.dismiss}
+                    </button>
+                  </div>
+                )}
               </motion.div>
             )}
           </AnimatePresence>

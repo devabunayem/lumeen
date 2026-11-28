@@ -177,6 +177,11 @@ export function App() {
         setSettings(next);
         void settingsUpdate(next);
       }}
+      onUpdateSettings={(patch) => {
+        const next = { ...settings, ...patch };
+        setSettings(next);
+        void settingsUpdate(next);
+      }}
       onShapeChange={handleShapeChange}
     />
   );
