@@ -213,54 +213,60 @@ pub fn is_system_audio_noise(exe_name: &str) -> bool {
     )
 }
 
-/// Recognizes dedicated offline audio/video players and browsers capable of online playback.
+/// Recognizes dedicated desktop/offline audio & video players strictly by executable stem.
+/// Browsers (`chrome`, `msedge`, `firefox`, etc.) and non-media apps (chat, games, editors)
+/// are intentionally excluded so online media syncs solely through official Windows SMTC.
 #[must_use]
 pub fn is_known_media_process(exe_name: &str) -> bool {
-    let lower = exe_name
+    let file_name = exe_name
         .trim()
         .rsplit(['\\', '/'])
         .next()
         .unwrap_or(exe_name)
         .to_ascii_lowercase();
-    const KNOWN: [&str; 36] = [
-        "vlc",
-        "potplayer",
-        "mpc-hc",
-        "mpc-be",
-        "mpv",
-        "foobar2000",
-        "aimp",
-        "musicbee",
-        "winamp",
-        "kmplayer",
-        "gom",
-        "wmplayer",
-        "zunevideo",
-        "zunemusic",
-        "microsoft.media.player",
-        "spotify",
-        "applemusic",
-        "itunes",
-        "tidal",
-        "deezer",
-        "qobuz",
-        "kodi",
-        "stremio",
-        "plex",
-        "jellyfin",
-        "dopamine",
-        "strawberry",
-        "clementine",
-        "chrome",
-        "msedge",
-        "firefox",
-        "brave",
-        "opera",
-        "vivaldi",
-        "arc",
-        "zen",
-    ];
-    KNOWN.iter().any(|needle| lower.contains(needle))
+    let stem = file_name.strip_suffix(".exe").unwrap_or(&file_name);
+    matches!(
+        stem,
+        "vlc"
+            | "mpv"
+            | "mpvnet"
+            | "smplayer"
+            | "mplayer"
+            | "celluloid"
+            | "foobar2000"
+            | "aimp"
+            | "aimp3"
+            | "aimp4"
+            | "aimp5"
+            | "musicbee"
+            | "winamp"
+            | "wmplayer"
+            | "zunevideo"
+            | "zunemusic"
+            | "microsoft.media.player"
+            | "spotify"
+            | "applemusic"
+            | "itunes"
+            | "deezer"
+            | "qobuz"
+            | "amazonmusic"
+            | "kodi"
+            | "stremio"
+            | "dopamine"
+            | "strawberry"
+            | "clementine"
+            | "audacious"
+            | "qmmp"
+            | "cider"
+            | "gom"
+            | "gom64"
+    ) || stem.starts_with("potplayer")
+        || stem.starts_with("mpc-hc")
+        || stem.starts_with("mpc-be")
+        || stem.starts_with("kmplayer")
+        || stem.starts_with("plex")
+        || stem.starts_with("jellyfin")
+        || stem.starts_with("tidal")
 }
 
 /// Cleans desktop player & browser window titles into `(track_title, source_or_artist)`.
@@ -876,7 +882,6 @@ mod platform {
     const THUMB_REVALIDATE_WINDOW: Duration = Duration::from_secs(4);
     const AUDIO_QUIET_HYSTERESIS: Duration = Duration::from_millis(1800);
     const PAUSED_PLAYER_RETENTION: Duration = Duration::from_secs(600);
-    const UNKNOWN_PLAYER_RETENTION: Duration = Duration::from_secs(30);
 
     #[derive(Default)]
     struct EnumWindowMap {
@@ -1024,6 +1029,9 @@ mod platform {
                         if is_system_audio_noise(&exe_name) {
                             continue;
                         }
+                        if !is_known_media_process(&exe_name) {
+                            continue;
+                        }
                         let session_active = ctrl.GetState().ok() == Some(AudioSessionStateActive);
                         let peak = ctrl
                             .cast::<IAudioMeterInformation>()
@@ -1032,15 +1040,15 @@ mod platform {
                             .filter(|v| v.is_finite())
                             .unwrap_or(0.0);
 
-                        let known = is_known_media_process(&exe_name);
+                        let audible = session_active && peak > 0.0005;
+                        if !audible {
+                            continue;
+                        }
+
                         let (hwnd_raw, raw_title) = window_titles
                             .get(&pid)
                             .cloned()
                             .unwrap_or_else(|| (0, String::new()));
-
-                        if !known && (!session_active || peak <= 0.002) {
-                            continue;
-                        }
 
                         let (title, artist) = parse_window_media_title(&raw_title, &exe_name);
                         let app_id = friendly_media_app_label(&exe_name);
@@ -1050,14 +1058,11 @@ mod platform {
                             continue;
                         }
 
-                        let audible = session_active && peak > 0.0005;
                         observed
                             .entry(pid)
                             .and_modify(|cur| {
-                                if audible {
-                                    cur.is_playing = true;
-                                    cur.last_audible_at = now;
-                                }
+                                cur.is_playing = true;
+                                cur.last_audible_at = now;
                                 if cur.hwnd_raw == 0 && hwnd_raw != 0 {
                                     cur.hwnd_raw = hwnd_raw;
                                     cur.title = title.clone();
@@ -1071,12 +1076,8 @@ mod platform {
                                 hwnd_raw,
                                 title,
                                 artist,
-                                is_playing: audible || (session_active && known),
-                                last_audible_at: if audible {
-                                    now
-                                } else {
-                                    now.checked_sub(AUDIO_QUIET_HYSTERESIS).unwrap_or(now)
-                                },
+                                is_playing: true,
+                                last_audible_at: now,
                                 last_seen_at: now,
                             });
                     }
@@ -1091,20 +1092,14 @@ mod platform {
             // Refresh existing cached entries whose process/window is still alive.
             for existing in guard.iter_mut() {
                 if let Some(fresh) = observed.remove(&existing.pid) {
-                    let quiet_hold =
-                        now.duration_since(existing.last_audible_at) <= AUDIO_QUIET_HYSTERESIS;
                     existing.title = fresh.title;
                     existing.artist = fresh.artist;
                     if fresh.hwnd_raw != 0 {
                         existing.hwnd_raw = fresh.hwnd_raw;
                     }
                     existing.last_seen_at = now;
-                    if fresh.is_playing {
-                        existing.is_playing = true;
-                        existing.last_audible_at = now;
-                    } else {
-                        existing.is_playing = quiet_hold;
-                    }
+                    existing.is_playing = true;
+                    existing.last_audible_at = now;
                 } else {
                     if let Some((hwnd_raw, raw_title)) = window_titles.get(&existing.pid) {
                         let (t, a) = parse_window_media_title(raw_title, &existing.exe_name);
@@ -1112,7 +1107,9 @@ mod platform {
                         existing.title = t;
                         existing.artist = a;
                     }
-                    existing.is_playing = false;
+                    let quiet_hold =
+                        now.duration_since(existing.last_audible_at) <= AUDIO_QUIET_HYSTERESIS;
+                    existing.is_playing = quiet_hold;
                 }
             }
             for (_pid, new_player) in observed {
@@ -1126,15 +1123,9 @@ mod platform {
                 } else {
                     window_titles.contains_key(&item.pid)
                 };
-                if !win_alive {
-                    return false;
-                }
-                let retention = if is_known_media_process(&item.exe_name) {
-                    PAUSED_PLAYER_RETENTION
-                } else {
-                    UNKNOWN_PLAYER_RETENTION
-                };
-                now.duration_since(item.last_seen_at) <= retention
+                win_alive
+                    && is_known_media_process(&item.exe_name)
+                    && now.duration_since(item.last_seen_at) <= PAUSED_PLAYER_RETENTION
             });
 
             for item in guard.iter() {
@@ -1972,8 +1963,23 @@ mod tests {
         assert!(is_system_audio_noise("audiodg.exe"));
         assert!(is_system_audio_noise("Lumen.exe"));
         assert!(!is_system_audio_noise("PotPlayerMini64.exe"));
+
+        // Dedicated offline audio/video players are allowed for WASAPI fallback.
         assert!(is_known_media_process("foobar2000.exe"));
-        assert!(is_known_media_process("chrome.exe"));
+        assert!(is_known_media_process("PotPlayerMini64.exe"));
+        assert!(is_known_media_process("vlc.exe"));
+        assert!(is_known_media_process("mpc-hc64.exe"));
+        assert!(is_known_media_process("mpv.exe"));
+        assert!(is_known_media_process("AIMP.exe"));
+
+        // Browsers and non-media desktop apps must NOT enter the offline WASAPI scanner
+        // (browsers sync strictly via official Windows SMTC only when media plays).
+        assert!(!is_known_media_process("chrome.exe"));
+        assert!(!is_known_media_process("msedge.exe"));
+        assert!(!is_known_media_process("firefox.exe"));
+        assert!(!is_known_media_process("Discord.exe"));
+        assert!(!is_known_media_process("Code.exe"));
+        assert!(!is_known_media_process("Antigravity.exe"));
 
         assert_eq!(
             parse_window_media_title("Lofi Hip Hop - YouTube - Google Chrome", "chrome.exe"),
