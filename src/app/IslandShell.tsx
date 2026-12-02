@@ -2016,126 +2016,125 @@ export function IslandShell({
                   </div>
                 ) : (
                   <>
-                    {/* Left status dots: Lumi (18px resting), Camera (green), Mic (orange), Charging/Low Battery ring, Focus */}
-                    <div
-                      data-testid="resting-left-indicators"
-                      className="flex min-w-0 items-center justify-start gap-1.5"
-                    >
-                      {mascotEnabled && (
-                        <Lumi
-                          size={18}
-                          mood={
-                            lumiSilenceDecision.forceMood ??
-                            (focusOn || (pomodoro?.running && pomodoro.phase === "focus")
-                              ? "focus"
-                              : liveTrack?.is_playing
-                                ? "happy"
-                                : "idle")
-                          }
-                          glowHue={
-                            lumiSilenceDecision.forceMood === "calm"
-                              ? "prayer"
-                              : focusOn || pomodoro?.running
-                                ? "focus"
-                                : undefined
-                          }
-                          beat={liveTrack?.is_playing ? lumiBeat : 0}
-                          active={!isHidden && !isSlimQuiet && !isExpanded && !activeLumiAction}
-                          canLook={!isHidden && !isSlimQuiet}
-                          reducedMotion={prefersReducedMotion}
-                          nowDate={nowDate}
-                          accessories={lumiAccessories}
-                        />
-                      )}
-                      {restingShowSensorDots && privacyDevices[0] && (
-                        <span
-                          title={isBn ? "ক্যামেরা চালু" : "Camera active"}
-                          data-testid="resting-camera-dot"
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{
-                            backgroundColor: "var(--accent-green)",
-                            boxShadow: "0 0 6px var(--accent-green)",
-                          }}
-                        />
-                      )}
-                      {restingShowSensorDots && privacyDevices[1] && (
-                        <span
-                          title={isBn ? "মাইক্রোফোন চালু" : "Microphone active"}
-                          data-testid="resting-mic-dot"
-                          className="h-2 w-2 shrink-0 rounded-full animate-pulse"
-                          style={{
-                            backgroundColor: "var(--accent-orange)",
-                            boxShadow: "0 0 6px var(--accent-orange)",
-                          }}
-                        />
-                      )}
-                      {restingShowBatteryRing &&
-                        batteryState &&
-                        (batteryState[1] || batteryState[0] <= 20) && (
-                          <span
-                            data-testid="resting-battery-ring"
-                            title={
-                              batteryState[1]
-                                ? `${isBn ? "চার্জ হচ্ছে" : "Charging"} · ${batteryState[0]}%`
-                                : `${isBn ? "ব্যাটারি কম" : "Low battery"} · ${batteryState[0]}%`
-                            }
-                            className="inline-flex shrink-0 items-center gap-1"
-                          >
-                            <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true">
-                              <circle
-                                cx="9"
-                                cy="9"
-                                r="7"
-                                fill="none"
-                                stroke="rgba(255,255,255,0.16)"
-                                strokeWidth="2"
-                              />
-                              <circle
-                                cx="9"
-                                cy="9"
-                                r="7"
-                                fill="none"
-                                stroke={
-                                  batteryState[1] ? "var(--accent-green)" : "var(--accent-red)"
-                                }
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeDasharray={2 * Math.PI * 7}
-                                strokeDashoffset={
-                                  2 * Math.PI * 7 * (1 - Math.min(100, batteryState[0]) / 100)
-                                }
-                                transform="rotate(-90 9 9)"
-                              />
-                              {batteryState[1] && (
-                                <path
-                                  d="M9.6 5.2L6.8 9.6h2.2l-.6 3.2 2.8-4.4H9l.6-3.2z"
-                                  fill="var(--accent-green)"
+                    {/* Left status dots: strict priority cap so items never collide with centered clock */}
+                    {(() => {
+                      const hasPrivacyDot =
+                        restingShowSensorDots && Boolean(privacyDevices[0] || privacyDevices[1]);
+                      const showBattery =
+                        restingShowBatteryRing &&
+                        Boolean(batteryState && (batteryState[1] || batteryState[0] <= 20)) &&
+                        (!hasPrivacyDot || !mascotEnabled);
+                      const showFocusDot =
+                        Boolean(pomodoro?.running) && !hasPrivacyDot && !showBattery;
+
+                      return (
+                        <div
+                          data-testid="resting-left-indicators"
+                          className="flex max-w-[54px] min-w-0 items-center justify-start gap-1 overflow-hidden"
+                        >
+                          {mascotEnabled && (
+                            <Lumi
+                              size={18}
+                              mood={
+                                lumiSilenceDecision.forceMood ??
+                                (focusOn || (pomodoro?.running && pomodoro.phase === "focus")
+                                  ? "focus"
+                                  : liveTrack?.is_playing
+                                    ? "happy"
+                                    : "idle")
+                              }
+                              glowHue={
+                                lumiSilenceDecision.forceMood === "calm"
+                                  ? "prayer"
+                                  : focusOn || pomodoro?.running
+                                    ? "focus"
+                                    : undefined
+                              }
+                              beat={liveTrack?.is_playing ? lumiBeat : 0}
+                              active={!isHidden && !isSlimQuiet && !isExpanded && !activeLumiAction}
+                              canLook={!isHidden && !isSlimQuiet}
+                              reducedMotion={prefersReducedMotion}
+                              nowDate={nowDate}
+                              accessories={lumiAccessories}
+                            />
+                          )}
+                          {restingShowSensorDots && privacyDevices[0] && (
+                            <span
+                              title={isBn ? "ক্যামেরা চালু" : "Camera active"}
+                              data-testid="resting-camera-dot"
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{
+                                backgroundColor: "var(--accent-green)",
+                                boxShadow: "0 0 6px var(--accent-green)",
+                              }}
+                            />
+                          )}
+                          {restingShowSensorDots && privacyDevices[1] && (
+                            <span
+                              title={isBn ? "মাইক্রোফোন চালু" : "Microphone active"}
+                              data-testid="resting-mic-dot"
+                              className="h-2 w-2 shrink-0 animate-pulse rounded-full"
+                              style={{
+                                backgroundColor: "var(--accent-orange)",
+                                boxShadow: "0 0 6px var(--accent-orange)",
+                              }}
+                            />
+                          )}
+                          {showBattery && batteryState && (
+                            <span
+                              data-testid="resting-battery-ring"
+                              title={
+                                batteryState[1]
+                                  ? `${isBn ? "চার্জ হচ্ছে" : "Charging"} · ${batteryState[0]}%`
+                                  : `${isBn ? "ব্যাটারি কম" : "Low battery"} · ${batteryState[0]}%`
+                              }
+                              className="inline-flex shrink-0 items-center"
+                            >
+                              <svg width="15" height="15" viewBox="0 0 18 18" aria-hidden="true">
+                                <circle
+                                  cx="9"
+                                  cy="9"
+                                  r="7"
+                                  fill="none"
+                                  stroke="rgba(255,255,255,0.16)"
+                                  strokeWidth="2"
                                 />
-                              )}
-                            </svg>
-                            {effectiveState !== "minimal" && (
-                              <span
-                                className="text-[9.5px] font-semibold tabular-nums leading-none"
-                                style={{
-                                  color: batteryState[1]
-                                    ? "var(--accent-green)"
-                                    : "var(--accent-red)",
-                                }}
-                              >
-                                {formatDigits(batteryState[0], banglaDigits)}%
-                              </span>
-                            )}
-                          </span>
-                        )}
-                      {pomodoro?.running && (
-                        <span
-                          title={isBn ? "ফোকাস চালু" : "Focus session active"}
-                          data-testid="resting-focus-dot"
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: "var(--accent-focus)" }}
-                        />
-                      )}
-                    </div>
+                                <circle
+                                  cx="9"
+                                  cy="9"
+                                  r="7"
+                                  fill="none"
+                                  stroke={
+                                    batteryState[1] ? "var(--accent-green)" : "var(--accent-red)"
+                                  }
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeDasharray={2 * Math.PI * 7}
+                                  strokeDashoffset={
+                                    2 * Math.PI * 7 * (1 - Math.min(100, batteryState[0]) / 100)
+                                  }
+                                  transform="rotate(-90 9 9)"
+                                />
+                                {batteryState[1] && (
+                                  <path
+                                    d="M9.6 5.2L6.8 9.6h2.2l-.6 3.2 2.8-4.4H9l.6-3.2z"
+                                    fill="var(--accent-green)"
+                                  />
+                                )}
+                              </svg>
+                            </span>
+                          )}
+                          {showFocusDot && (
+                            <span
+                              title={isBn ? "ফোকাস চালু" : "Focus session active"}
+                              data-testid="resting-focus-dot"
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: "var(--accent-focus)" }}
+                            />
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Dead-center Clock (always centered vertically & horizontally) */}
                     <div

@@ -45,11 +45,11 @@ export function GlowLayer({ palette, reduceMotion, isVisible }: GlowLayerProps) 
             ...crossfadeStyle,
           }}
         />
-        {/* (b) Album art glow: ellipse 400x230 at 18% / 100% */}
+        {/* (b) Album art glow: ellipse 480x260 at 22% / 100% */}
         <div
           className="absolute inset-0"
           style={{
-            background: `radial-gradient(400px 230px at 18% 100%, ${palette.albumGlowColor}, transparent 72%)`,
+            background: `radial-gradient(480px 260px at 22% 100%, ${palette.albumGlowColor}, transparent 76%)`,
             ...crossfadeStyle,
           }}
         />

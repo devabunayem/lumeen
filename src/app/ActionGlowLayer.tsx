@@ -55,17 +55,17 @@ export function ActionGlowLayer({
   const [colorA, colorB] = resolveAuroraStops(mood, accentHex);
   const peakEnergy =
     mood === "music" && active && !paused ? Math.max(0, Math.min(1, audioPeak)) : 0;
-  const baseOpacity = active ? (expanded ? 0.56 : 1) : expanded ? 0.34 : 0.68;
+  const baseOpacity = active ? (expanded ? 0.68 : 1) : expanded ? 0.36 : 0.68;
   const targetOpacity =
     mood === "music" && active && !paused && audioPeak > 0
       ? expanded
-        ? 0.26 + peakEnergy * 0.46
-        : 0.4 + peakEnergy * 0.6
+        ? 0.45 + peakEnergy * 0.55
+        : 0.55 + peakEnergy * 0.45
       : baseOpacity;
   const playState = prefersReduced || paused ? "paused" : "running";
   const swellScale =
     !prefersReduced && peakEnergy > 0
-      ? `scale(${(1 + peakEnergy * 0.14).toFixed(3)}, ${(0.84 + peakEnergy * 0.48).toFixed(3)})`
+      ? `scale(${(1 + peakEnergy * 0.22).toFixed(3)}, ${(0.88 + peakEnergy * 0.65).toFixed(3)})`
       : undefined;
 
   return (
@@ -88,7 +88,9 @@ export function ActionGlowLayer({
                 ? MOTION_PRESETS.reducedMotionFade
                 : MOTION_PRESETS.auroraFade
           }
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-[38px] max-h-full overflow-hidden rounded-[inherit]"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 z-0 max-h-full overflow-hidden rounded-[inherit] ${
+            expanded ? "h-[48px]" : "h-[38px]"
+          }`}
           style={{
             maskImage:
               "linear-gradient(to top, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.72) 52%, transparent 98%)",
