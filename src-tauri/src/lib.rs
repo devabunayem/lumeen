@@ -54,8 +54,8 @@ use lumen_windows::{
     open_camera_privacy_settings, open_shell_target, open_windows_location_settings,
     open_windows_notification_settings, pick_shelf_files, privacy_device_status,
     quick_radios_status, read_clipboard_text, set_autostart_enabled, set_click_through,
-    set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture, toggle_radio_kind,
-    write_clipboard_text,
+    set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture,
+    set_windows_toast_notifications_enabled, toggle_radio_kind, write_clipboard_text,
 };
 use serde::Serialize;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -946,6 +946,9 @@ fn notify_set_config(
             .map_err(|_| "notify config mutex poisoned".to_string())?;
         *guard = config.clone();
     }
+    if let Ok(json) = serde_json::to_string(&config) {
+        let _ = state.storage.set_kv("notify_privacy_config", &json);
+    }
     if let Ok(mut settings_guard) = state.settings.lock()
         && settings_guard.notifications_enabled != config.enabled
     {
@@ -1091,6 +1094,15 @@ fn settings_update(
         .lock()
         .map_err(|_| "settings mutex poisoned".to_string())?
         .clone();
+
+    // Never let a stale SettingsWindow payload reset completed onboarding;
+    // explicit replay uses `onboarding_set_state`.
+    if prev.onboarding_done {
+        clean.onboarding_done = true;
+    }
+    if prev.coach_marks_done {
+        clean.coach_marks_done = true;
+    }
 
     let mut autostart_warning = None;
     let should_apply_autostart = clean.start_with_windows != prev.start_with_windows
@@ -1408,6 +1420,7 @@ async fn system_toggle_camera() -> Result<bool, String> {
 fn system_toggle_silent_mode(enabled: Option<bool>, state: State<'_, AppState>) -> bool {
     let next = enabled.unwrap_or_else(|| !state.silent_mode.load(Ordering::Relaxed));
     state.silent_mode.store(next, Ordering::Relaxed);
+    let _ = set_windows_toast_notifications_enabled(!next);
     next
 }
 
@@ -3021,10 +3034,13 @@ pub fn run() {
             .ok()
             .map(|(mgr, _warn)| mgr);
 
-            let initial_notify_config = NotificationPrivacyConfig {
-                enabled: initial_settings.notifications_enabled,
-                ..Default::default()
-            };
+            let mut initial_notify_config = storage
+                .get_kv("notify_privacy_config")
+                .ok()
+                .flatten()
+                .and_then(|json| serde_json::from_str::<NotificationPrivacyConfig>(&json).ok())
+                .unwrap_or_default();
+            initial_notify_config.enabled = initial_settings.notifications_enabled;
             let shared_notify_config = Arc::new(Mutex::new(initial_notify_config));
             let shared_notify_seq = Arc::new(Mutex::new(0u64));
             let shared_settings = Arc::new(Mutex::new(initial_settings.clone()));

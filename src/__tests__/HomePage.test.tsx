@@ -36,7 +36,7 @@ describe("Home Page & /dev/states 20 UI states", () => {
       expect(screen.getByTestId(`dev-state-${id}`)).toBeInTheDocument();
     }
     expect(screen.getByText("960×468 px")).toBeInTheDocument();
-  });
+  }, 15_000);
 
   it("filters to individual states cleanly without losing interactivity", async () => {
     render(<DevStatesPage />);
@@ -48,7 +48,7 @@ describe("Home Page & /dev/states 20 UI states", () => {
     expect(
       within(emptyState).getByRole("button", { name: /Open Spotify|Resume/i }),
     ).toBeInTheDocument();
-  });
+  }, 15_000);
 
   it("supports Home interactions: Tasbih increment, Water +250ml, and Card navigation + Esc return", async () => {
     useIslandStore.setState({ ...INITIAL_ISLAND_CONTEXT, state: "expanded" });

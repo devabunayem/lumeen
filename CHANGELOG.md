@@ -4,6 +4,13 @@ All notable changes to **Lumen** are documented here following [Keep a Changelog
 
 ## [Unreleased]
 
+### Fixed
+
+- **Onboarding State Protection (`src-tauri`):** Prevented `settings_update` from resetting `onboarding_done` or `coach_marks_done` back to `false` when a stale `SettingsWindow` payload is saved (explicit replay continues to use `onboarding_set_state`).
+- **Windows System DND / Toast Sync (`lumen-windows`, `src-tauri`):** Wired `system_toggle_silent_mode` to `set_windows_toast_notifications_enabled` (`HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications\ToastEnabled`) so toggling Silent Mode / DND in Lumen suppresses Windows system toast notifications as well.
+- **Notification Privacy Config Persistence (`src-tauri`, `lumen-storage`):** Persisted `NotificationPrivacyConfig` (`hide_previews`, `allow_list`, `deny_list`, `masked_keywords`, `suppress_native_toast`) in SQLite `kv_state` across restarts.
+- **Test Stability (`CalendarHub.test.tsx`, `HomePage.test.tsx`):** Increased timeout to `15_000` ms for full `/dev/states` matrix rendering tests in `jsdom`.
+
 ### Added
 
 - **Device-Aware Home Shortcuts & Settings Shortcuts Tab (`lumen-windows`, `lumen-core`, `TogglesRow`, `SettingsWindow`):**

@@ -868,6 +868,49 @@ mod win32 {
         value != 0
     }
 
+    /// Enables or disables Windows system toast notifications via `PushNotifications\ToastEnabled`.
+    pub fn set_windows_toast_notifications_enabled(enabled: bool) -> Result<(), String> {
+        use windows::Win32::System::Registry::{
+            KEY_SET_VALUE, REG_DWORD, REG_OPTION_NON_VOLATILE, RegCreateKeyExW, RegSetValueExW,
+        };
+        let subkey =
+            HSTRING::from("Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications");
+        let val_name = HSTRING::from("ToastEnabled");
+        let mut root = HKEY::default();
+        let status = unsafe {
+            RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                PCWSTR(subkey.as_ptr()),
+                Some(0),
+                None,
+                REG_OPTION_NON_VOLATILE,
+                KEY_SET_VALUE,
+                None,
+                &mut root,
+                None,
+            )
+        };
+        if status != ERROR_SUCCESS {
+            return Err(format!("RegCreateKeyExW failed: {:?}", status));
+        }
+        let val: u32 = u32::from(enabled);
+        let bytes = val.to_le_bytes();
+        let set_status = unsafe {
+            RegSetValueExW(
+                root,
+                PCWSTR(val_name.as_ptr()),
+                Some(0),
+                REG_DWORD,
+                Some(&bytes),
+            )
+        };
+        let _ = unsafe { RegCloseKey(root) };
+        if set_status != ERROR_SUCCESS {
+            return Err(format!("RegSetValueExW failed: {:?}", set_status));
+        }
+        Ok(())
+    }
+
     /// Excludes or includes an overlay HWND from Windows screen capture/recording (`WDA_EXCLUDEFROMCAPTURE` / `WDA_NONE`).
     pub fn set_window_exclude_from_capture(raw_hwnd: isize, exclude: bool) -> bool {
         if raw_hwnd == 0 {
@@ -2303,6 +2346,10 @@ mod win32 {
         true
     }
 
+    pub fn set_windows_toast_notifications_enabled(_enabled: bool) -> Result<(), String> {
+        Ok(())
+    }
+
     pub const fn set_window_exclude_from_capture(_raw_hwnd: isize, _exclude: bool) -> bool {
         false
     }
@@ -2408,7 +2455,8 @@ pub use win32::{
     open_windows_location_settings, open_windows_notification_settings, pick_shelf_files,
     privacy_device_status, quick_radios_status, read_clipboard_text, set_autostart_enabled,
     set_click_through, set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture,
-    set_window_pill_region, toggle_radio_kind, write_clipboard_text,
+    set_window_pill_region, set_windows_toast_notifications_enabled, toggle_radio_kind,
+    write_clipboard_text,
 };
 
 #[cfg(test)]
