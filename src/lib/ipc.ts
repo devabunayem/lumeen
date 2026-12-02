@@ -719,6 +719,27 @@ export async function systemToggleBluetooth(): Promise<boolean> {
   return invoke<boolean>("system_toggle_bluetooth");
 }
 
+export async function systemIsLaptop(): Promise<boolean> {
+  if (!isTauriRuntime()) {
+    return false;
+  }
+  return invoke<boolean>("system_is_laptop");
+}
+
+export async function systemOpenAirplaneSettings(): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+  await invoke("system_open_airplane_settings");
+}
+
+export async function systemOpenHotspotSettings(): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+  await invoke("system_open_hotspot_settings");
+}
+
 export async function systemToggleKeepAwake(enabled?: boolean): Promise<boolean> {
   if (!isTauriRuntime()) {
     return Boolean(enabled);

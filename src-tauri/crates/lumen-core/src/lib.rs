@@ -565,6 +565,47 @@ pub struct LumenSettings {
     pub last_seen_update_tag: Option<String>,
     #[serde(default)]
     pub coach_marks_done: bool,
+    #[serde(default)]
+    pub home_shortcuts: Vec<String>,
+}
+
+pub const ALL_HOME_SHORTCUT_IDS: &[&str] = &[
+    "screenshot",
+    "screen_record",
+    "focus",
+    "mic",
+    "camera",
+    "lock",
+    "dnd",
+    "wifi",
+    "bluetooth",
+    "airplane",
+    "hotspot",
+];
+
+#[must_use]
+pub fn default_home_shortcuts(is_laptop: bool) -> Vec<String> {
+    if is_laptop {
+        vec![
+            "wifi".to_string(),
+            "bluetooth".to_string(),
+            "screenshot".to_string(),
+            "focus".to_string(),
+            "mic".to_string(),
+            "lock".to_string(),
+            "dnd".to_string(),
+        ]
+    } else {
+        vec![
+            "screenshot".to_string(),
+            "screen_record".to_string(),
+            "focus".to_string(),
+            "mic".to_string(),
+            "camera".to_string(),
+            "lock".to_string(),
+            "dnd".to_string(),
+        ]
+    }
 }
 
 impl Default for LumenSettings {
@@ -639,6 +680,7 @@ impl Default for LumenSettings {
             city_prompt_dismissed_until: None,
             last_seen_update_tag: None,
             coach_marks_done: false,
+            home_shortcuts: Vec::new(),
         }
     }
 }
@@ -678,6 +720,10 @@ impl LumenSettings {
         if !matches!(self.calendar_first_day_of_week, 0 | 6) {
             self.calendar_first_day_of_week = 0;
         }
+        let mut seen_shortcuts = std::collections::HashSet::new();
+        self.home_shortcuts.retain(|id| {
+            ALL_HOME_SHORTCUT_IDS.contains(&id.as_str()) && seen_shortcuts.insert(id.clone())
+        });
         self.focus_minutes = self.focus_minutes.clamp(5, 120);
         self.focus_short_break_minutes = self.focus_short_break_minutes.clamp(1, 30);
         self.focus_long_break_minutes = self.focus_long_break_minutes.clamp(5, 60);

@@ -6,6 +6,10 @@ All notable changes to **Lumen** are documented here following [Keep a Changelog
 
 ### Added
 
+- **Device-Aware Home Shortcuts & Settings Shortcuts Tab (`lumen-windows`, `lumen-core`, `TogglesRow`, `SettingsWindow`):**
+  - Added `is_laptop_device()` (`GetSystemPowerStatus`) and `system_is_laptop`, `system_open_airplane_settings`, and `system_open_hotspot_settings` commands alongside live `system_toggle_wifi` / `system_toggle_bluetooth` controls.
+  - Added `home_shortcuts` (`LumenSettings`) with automatic Desktop PC vs Laptop defaults (`DESKTOP_DEFAULT_SHORTCUTS` vs `LAPTOP_DEFAULT_SHORTCUTS`) and a dedicated **Shortcuts** tab in Settings supporting per-shortcut toggles, reordering, and PC/Laptop/Auto-Detect presets.
+
 - **Launch Pack (Phases 1–4 — First-Run Privacy, Tray/Recovery Polish, In-Notch Onboarding & Installer):**
   - **Privacy-First Defaults & `P11` Settings (`lumen-core`, `lumen-notify`, `lumen-storage`, `lumen-windows`, `SettingsWindow`):** Flipped first-run defaults (`location_opt_in: false`, `notifications_enabled: false`, `sound_enabled: false`, `hide_from_screen_sharing: true` via Win32 `WDA_EXCLUDEFROMCAPTURE`, `start_with_windows: true`), made `SystemNotificationWatcher` strictly lazy, added **Privacy** settings tab (`What Lumen reads & why` 6-row table, `sanitize_diagnostic_log` export, and 2-step `Delete all my data` wiping all 18 SQLite tables), and added **About** replay actions.
   - **Adaptive Loop, Tray & Edge-Case Polish (`src-tauri`, `DayArc`, `WaterCard`, `IslandShell`):** Added adaptive `60 Hz / 10 Hz / 200 ms` hit-test loop, Tray **Pause for 1 hour**, **Hide from screen sharing**, **Check for updates** (`P6`), **Report a problem** (`P7`), **About Lumen**, 60s double-crash recovery guard (`session.active.lock`), `1/5/15 min` calendar sync backoff, `P1` dashed DayArc city prompt, `P2` Windows notification settings guide, and `P4` 0.0 L empty water tank fix.

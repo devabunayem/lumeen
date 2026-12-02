@@ -48,13 +48,14 @@ use lumen_windows::{
     clear_clipboard_if_matching, clipboard_preview_text, compute_pill_screen_rect,
     compute_top_center_position, cursor_screen_pos, fetch_latest_github_release,
     fetch_open_meteo_weather, get_windows_location_opt_in, is_camera_access_allowed,
-    is_caps_lock_on, is_keep_awake, is_other_app_fullscreen, is_screen_capture_active,
-    is_windows_toast_notifications_enabled, launch_screen_recording, launch_snipping_screenshot,
-    lock_workstation, ocr_screen_to_clipboard, open_camera_privacy_settings, open_shell_target,
-    open_windows_location_settings, open_windows_notification_settings, pick_shelf_files,
-    privacy_device_status, quick_radios_status, read_clipboard_text, set_autostart_enabled,
-    set_click_through, set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture,
-    toggle_radio_kind, write_clipboard_text,
+    is_caps_lock_on, is_keep_awake, is_laptop_device, is_other_app_fullscreen,
+    is_screen_capture_active, is_windows_toast_notifications_enabled, launch_screen_recording,
+    launch_snipping_screenshot, lock_workstation, ocr_screen_to_clipboard,
+    open_camera_privacy_settings, open_shell_target, open_windows_location_settings,
+    open_windows_notification_settings, pick_shelf_files, privacy_device_status,
+    quick_radios_status, read_clipboard_text, set_autostart_enabled, set_click_through,
+    set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture, toggle_radio_kind,
+    write_clipboard_text,
 };
 use serde::Serialize;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -1486,6 +1487,21 @@ async fn system_toggle_bluetooth() -> Result<bool, String> {
 #[tauri::command]
 fn system_toggle_keep_awake(enabled: Option<bool>) -> bool {
     set_keep_awake(enabled.unwrap_or_else(|| !is_keep_awake()))
+}
+
+#[tauri::command]
+fn system_is_laptop() -> bool {
+    is_laptop_device()
+}
+
+#[tauri::command]
+fn system_open_airplane_settings() -> Result<(), String> {
+    open_shell_target("ms-settings:network-airplanemode")
+}
+
+#[tauri::command]
+fn system_open_hotspot_settings() -> Result<(), String> {
+    open_shell_target("ms-settings:network-mobilehotspot")
 }
 
 #[tauri::command]
@@ -4025,6 +4041,9 @@ pub fn run() {
             system_toggle_wifi,
             system_toggle_bluetooth,
             system_toggle_keep_awake,
+            system_is_laptop,
+            system_open_airplane_settings,
+            system_open_hotspot_settings,
             system_launch_snipping_screenshot,
             system_launch_screen_recording,
             system_toggle_camera,

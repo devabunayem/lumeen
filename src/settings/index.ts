@@ -80,6 +80,64 @@ export interface LumenSettings {
   cityPromptDismissedUntil: string | null;
   lastSeenUpdateTag: string | null;
   coachMarksDone: boolean;
+  homeShortcuts: HomeShortcutId[];
+}
+
+export type HomeShortcutId =
+  | "screenshot"
+  | "screen_record"
+  | "focus"
+  | "mic"
+  | "camera"
+  | "lock"
+  | "dnd"
+  | "wifi"
+  | "bluetooth"
+  | "airplane"
+  | "hotspot";
+
+export const ALL_HOME_SHORTCUTS: HomeShortcutId[] = [
+  "screenshot",
+  "screen_record",
+  "focus",
+  "mic",
+  "camera",
+  "lock",
+  "dnd",
+  "wifi",
+  "bluetooth",
+  "airplane",
+  "hotspot",
+];
+
+export const DESKTOP_DEFAULT_SHORTCUTS: HomeShortcutId[] = [
+  "screenshot",
+  "screen_record",
+  "focus",
+  "mic",
+  "camera",
+  "lock",
+  "dnd",
+];
+
+export const LAPTOP_DEFAULT_SHORTCUTS: HomeShortcutId[] = [
+  "wifi",
+  "bluetooth",
+  "screenshot",
+  "focus",
+  "mic",
+  "lock",
+  "dnd",
+];
+
+export function resolveHomeShortcuts(
+  configured: HomeShortcutId[] | undefined,
+  isLaptop: boolean,
+): HomeShortcutId[] {
+  if (configured && configured.length > 0) {
+    return configured;
+  }
+  return isLaptop ? LAPTOP_DEFAULT_SHORTCUTS : DESKTOP_DEFAULT_SHORTCUTS;
 }
 
 export const DEFAULT_SETTINGS: LumenSettings = {
@@ -113,6 +171,7 @@ export const DEFAULT_SETTINGS: LumenSettings = {
   glowEnabled: true,
   parallaxEnabled: true,
   banglaDigits: false,
+  homeShortcuts: [],
   chipFocusEnabled: true,
   chipLedgerEnabled: true,
   chipClipboardEnabled: true,

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { HomeShortcutId } from "../settings";
 import type {
   CalendarEvent,
   ClipboardChipSnapshot,
@@ -49,6 +50,7 @@ export interface HomePageProps {
   clipboard: ClipboardChipSnapshot | null;
   devPulse: DevPulseSnapshot | null;
   toggles: TogglesState;
+  homeShortcuts?: HomeShortcutId[];
   batteryPct: number | null;
   isCharging: boolean;
   language: "en" | "bn";
@@ -81,6 +83,10 @@ export interface HomePageProps {
   onToggleCamera: () => Promise<boolean> | void;
   onLockWorkstation: () => void;
   onToggleSilentMode: () => void;
+  onToggleWifi?: () => Promise<boolean> | void;
+  onToggleBluetooth?: () => Promise<boolean> | void;
+  onOpenAirplane?: () => Promise<void> | void;
+  onOpenHotspot?: () => Promise<void> | void;
   onIncrementTasbih: () => void;
   onResetTasbih: () => void;
   onSelectPrayerCity?: (cityId: string) => void;
@@ -156,6 +162,7 @@ export function HomePage(props: HomePageProps) {
         language={props.language}
         banglaDigits={props.banglaDigits}
         toggles={props.toggles}
+        shortcuts={props.homeShortcuts}
         reduceMotion={props.reduceMotion}
         onLaunchScreenshot={props.onLaunchScreenshot}
         onLaunchScreenRecord={props.onLaunchScreenRecord}
@@ -164,6 +171,10 @@ export function HomePage(props: HomePageProps) {
         onToggleCamera={props.onToggleCamera}
         onLockWorkstation={props.onLockWorkstation}
         onToggleSilentMode={props.onToggleSilentMode}
+        onToggleWifi={props.onToggleWifi}
+        onToggleBluetooth={props.onToggleBluetooth}
+        onOpenAirplane={props.onOpenAirplane}
+        onOpenHotspot={props.onOpenHotspot}
         onOpenSettings={props.onOpenSettings}
         onToggleShape={props.onToggleShape}
       />

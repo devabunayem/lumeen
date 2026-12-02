@@ -146,8 +146,13 @@ import {
   systemTelemetryGetSnapshot,
   type SystemTelemetrySnapshot,
   systemToggleCamera,
+  systemToggleBluetooth,
   systemToggleMicMute,
   systemToggleSilentMode,
+  systemToggleWifi,
+  systemIsLaptop,
+  systemOpenAirplaneSettings,
+  systemOpenHotspotSettings,
   tasbihGet,
   tasbihIncrement,
   tasbihReset,
@@ -159,7 +164,12 @@ import {
   type WaterSummary,
   weatherGetCurrent,
 } from "../lib/ipc";
-import { DEFAULT_SETTINGS, type ActionGlowMode, type LumenSettings } from "../settings";
+import {
+  DEFAULT_SETTINGS,
+  resolveHomeShortcuts,
+  type ActionGlowMode,
+  type LumenSettings,
+} from "../settings";
 import { LiveWaveform } from "../widgets/music/LiveWaveform";
 import { PluginHostWidget } from "../widgets/plugins/PluginHostWidget";
 import {
@@ -344,6 +354,16 @@ export function IslandShell({
 
   const [media, setMedia] = useState<MediaStateSnapshot | null>(null);
   const [audioPeak, setAudioPeak] = useState(0);
+  const [isLaptopDevice, setIsLaptopDevice] = useState(false);
+  const [wifiOn, setWifiOn] = useState(false);
+  const [bluetoothOn, setBluetoothOn] = useState(false);
+
+  useEffect(() => {
+    if (!isTauriRuntime()) {
+      return;
+    }
+    void systemIsLaptop().then(setIsLaptopDevice);
+  }, []);
   const [lastPlayedTrack, setLastPlayedTrack] = useState<{ title: string; artist: string } | null>(
     null,
   );
@@ -2449,7 +2469,13 @@ export function IslandShell({
                             micMuted,
                             cameraEnabled,
                             silentMode: silentModeOn,
+                            wifi: wifiOn,
+                            bluetooth: bluetoothOn,
                           }}
+                          homeShortcuts={resolveHomeShortcuts(
+                            fullSettings?.homeShortcuts,
+                            isLaptopDevice,
+                          )}
                           batteryPct={batteryState ? batteryState[0] : null}
                           isCharging={batteryState ? batteryState[1] : false}
                           language={language}
@@ -2525,6 +2551,22 @@ export function IslandShell({
                             setSilentModeOn(next);
                             triggerLumiReaction(next ? "sleep" : "confirm", 1800);
                             void systemToggleSilentMode(next).then((s) => setSilentModeOn(s));
+                          }}
+                          onToggleWifi={async () => {
+                            const next = await systemToggleWifi();
+                            setWifiOn(next);
+                            return next;
+                          }}
+                          onToggleBluetooth={async () => {
+                            const next = await systemToggleBluetooth();
+                            setBluetoothOn(next);
+                            return next;
+                          }}
+                          onOpenAirplane={async () => {
+                            await systemOpenAirplaneSettings();
+                          }}
+                          onOpenHotspot={async () => {
+                            await systemOpenHotspotSettings();
                           }}
                           onIncrementTasbih={() => {
                             setTasbih((cur) => ({ ...cur, count: cur.count + 1 }));

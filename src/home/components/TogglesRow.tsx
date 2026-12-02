@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import {
+  AirplaneIcon,
   BellOffIcon,
+  BluetoothIcon,
   FocusTimerIcon,
+  HotspotIcon,
   LockIcon,
   MicIcon,
   MicOffIcon,
@@ -11,18 +14,22 @@ import {
   SnippingToolIcon,
   VideoCamIcon,
   VideoCamOffIcon,
+  WifiIcon,
 } from "../../design/icons";
 import { CONTENT_STAGGER, MOTION_PRESETS } from "../../design/motion";
 import { playUiSound } from "../../design/sounds";
 import { COLOR_TOKENS } from "../../design/tokens";
 import { getMessages } from "../../i18n";
 import { formatDigits } from "../../i18n/digits";
+import { DESKTOP_DEFAULT_SHORTCUTS, type HomeShortcutId } from "../../settings";
 
 export interface TogglesState {
   focus: boolean;
   micMuted: boolean;
   cameraEnabled: boolean;
   silentMode: boolean;
+  wifi?: boolean;
+  bluetooth?: boolean;
 }
 
 export interface TogglesRowProps {
@@ -30,6 +37,7 @@ export interface TogglesRowProps {
   language: "en" | "bn";
   banglaDigits: boolean;
   toggles: TogglesState;
+  shortcuts?: HomeShortcutId[];
   reduceMotion: boolean;
   onLaunchScreenshot: () => Promise<void> | void;
   onLaunchScreenRecord: () => Promise<void> | void;
@@ -38,6 +46,10 @@ export interface TogglesRowProps {
   onToggleCamera: () => Promise<boolean> | void;
   onLockWorkstation: () => void;
   onToggleSilentMode: () => void;
+  onToggleWifi?: () => Promise<boolean> | void;
+  onToggleBluetooth?: () => Promise<boolean> | void;
+  onOpenAirplane?: () => Promise<void> | void;
+  onOpenHotspot?: () => Promise<void> | void;
   onOpenSettings: () => void;
   onToggleShape?: () => void;
 }
@@ -80,6 +92,7 @@ export function TogglesRow({
   language,
   banglaDigits,
   toggles,
+  shortcuts,
   reduceMotion,
   onLaunchScreenshot,
   onLaunchScreenRecord,
@@ -88,6 +101,10 @@ export function TogglesRow({
   onToggleCamera,
   onLockWorkstation,
   onToggleSilentMode,
+  onToggleWifi,
+  onToggleBluetooth,
+  onOpenAirplane,
+  onOpenHotspot,
   onOpenSettings,
   onToggleShape,
 }: TogglesRowProps) {
@@ -213,6 +230,89 @@ export function TogglesRow({
     },
   ];
 
+  const isBn = language === "bn";
+  const shortcutById: Record<
+    HomeShortcutId,
+    {
+      key: string;
+      label: string;
+      active: boolean;
+      activeColor: string;
+      pressable: boolean;
+      icon: React.ReactNode;
+      onClick: () => void;
+    }
+  > = {
+    screenshot: buttons[0],
+    screen_record: buttons[1],
+    focus: buttons[2],
+    mic: buttons[3],
+    camera: buttons[4],
+    lock: buttons[5],
+    dnd: buttons[6],
+    wifi: {
+      key: "wifi",
+      label: msg.home.toggles.wifi,
+      active: Boolean(toggles.wifi),
+      activeColor: COLOR_TOKENS.accentBlue,
+      pressable: true,
+      icon: <WifiIcon size={14} />,
+      onClick: () => {
+        if (onToggleWifi) {
+          void playUiSound(toggles.wifi ? "toggle_off" : "toggle_on");
+          void handleAsyncAction("wifi", onToggleWifi);
+        }
+      },
+    },
+    bluetooth: {
+      key: "bluetooth",
+      label: msg.home.toggles.bluetooth,
+      active: Boolean(toggles.bluetooth),
+      activeColor: COLOR_TOKENS.accentBlue,
+      pressable: true,
+      icon: <BluetoothIcon size={14} />,
+      onClick: () => {
+        if (onToggleBluetooth) {
+          void playUiSound(toggles.bluetooth ? "toggle_off" : "toggle_on");
+          void handleAsyncAction("bluetooth", onToggleBluetooth);
+        }
+      },
+    },
+    airplane: {
+      key: "airplane",
+      label: isBn ? "এরোপ্লেন মোড" : "Airplane mode",
+      active: false,
+      activeColor: COLOR_TOKENS.accentOrange,
+      pressable: false,
+      icon: <AirplaneIcon size={14} />,
+      onClick: () => {
+        if (onOpenAirplane) {
+          void playUiSound("toggle_on");
+          void handleAsyncAction("airplane", onOpenAirplane);
+        }
+      },
+    },
+    hotspot: {
+      key: "hotspot",
+      label: isBn ? "মোবাইল হটস্পট" : "Mobile hotspot",
+      active: false,
+      activeColor: COLOR_TOKENS.accentGreen,
+      pressable: false,
+      icon: <HotspotIcon size={14} />,
+      onClick: () => {
+        if (onOpenHotspot) {
+          void playUiSound("toggle_on");
+          void handleAsyncAction("hotspot", onOpenHotspot);
+        }
+      },
+    },
+  };
+
+  const activeShortcutList = (
+    shortcuts && shortcuts.length > 0 ? shortcuts : DESKTOP_DEFAULT_SHORTCUTS
+  ).slice(0, 8);
+  const renderedButtons = activeShortcutList.map((id) => shortcutById[id]);
+
   return (
     <header className="relative z-10 grid h-[28px] w-full grid-cols-[1fr_auto_1fr] items-center">
       <div
@@ -231,7 +331,7 @@ export function TogglesRow({
       </div>
 
       <div className="flex items-center gap-1" role="group" aria-label="Quick toggles">
-        {buttons.map((btn) => {
+        {renderedButtons.map((btn) => {
           const hasErr = errorKey === btn.key;
           return (
             <div key={btn.key} className="relative flex items-center justify-center">

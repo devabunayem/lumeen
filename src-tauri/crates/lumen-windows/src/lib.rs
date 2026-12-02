@@ -722,6 +722,17 @@ mod win32 {
         Some((status.BatteryLifePercent, charging))
     }
 
+    /// Returns `true` when the host has an internal battery (laptop/portable), `false` on desktop PCs.
+    #[must_use]
+    pub fn is_laptop_device() -> bool {
+        let mut status = SYSTEM_POWER_STATUS::default();
+        // SAFETY: Valid pointer to stack-allocated `SYSTEM_POWER_STATUS`.
+        if unsafe { GetSystemPowerStatus(&mut status) }.is_err() {
+            return false;
+        }
+        status.BatteryFlag != 128
+    }
+
     /// Opens a file, folder, or URL using the Windows Shell (`FR-SH-2`).
     pub fn open_shell_target(target: &str) -> Result<(), String> {
         let verb = HSTRING::from("open");
@@ -2253,6 +2264,11 @@ mod win32 {
         None
     }
 
+    #[must_use]
+    pub const fn is_laptop_device() -> bool {
+        false
+    }
+
     pub fn open_shell_target(_target: &str) -> Result<(), String> {
         Ok(())
     }
@@ -2386,12 +2402,12 @@ pub use win32::{
     capture_screen_to_png, clear_clipboard_if_matching, cursor_screen_pos,
     fetch_latest_github_release, fetch_open_meteo_weather, get_windows_location_opt_in,
     is_autostart_enabled, is_camera_access_allowed, is_caps_lock_on, is_keep_awake,
-    is_other_app_fullscreen, is_screen_capture_active, is_windows_toast_notifications_enabled,
-    launch_screen_recording, launch_snipping_screenshot, lock_workstation, ocr_screen_to_clipboard,
-    open_camera_privacy_settings, open_shell_target, open_windows_location_settings,
-    open_windows_notification_settings, pick_shelf_files, privacy_device_status,
-    quick_radios_status, read_clipboard_text, set_autostart_enabled, set_click_through,
-    set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture,
+    is_laptop_device, is_other_app_fullscreen, is_screen_capture_active,
+    is_windows_toast_notifications_enabled, launch_screen_recording, launch_snipping_screenshot,
+    lock_workstation, ocr_screen_to_clipboard, open_camera_privacy_settings, open_shell_target,
+    open_windows_location_settings, open_windows_notification_settings, pick_shelf_files,
+    privacy_device_status, quick_radios_status, read_clipboard_text, set_autostart_enabled,
+    set_click_through, set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture,
     set_window_pill_region, toggle_radio_kind, write_clipboard_text,
 };
 

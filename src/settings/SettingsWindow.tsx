@@ -22,13 +22,23 @@ import {
   settingsGet,
   settingsUpdate,
   subscribeSettingsNavigate,
+  systemIsLaptop,
   systemOpenNotificationSettings,
 } from "../lib/ipc";
-import { DEFAULT_SETTINGS, type LumenSettings } from "./index";
+import {
+  ALL_HOME_SHORTCUTS,
+  DEFAULT_SETTINGS,
+  DESKTOP_DEFAULT_SHORTCUTS,
+  LAPTOP_DEFAULT_SHORTCUTS,
+  resolveHomeShortcuts,
+  type HomeShortcutId,
+  type LumenSettings,
+} from "./index";
 
 export type SettingsSection =
   | "general"
   | "appearance"
+  | "shortcuts"
   | "pages"
   | "notifications"
   | "widgets"
@@ -53,6 +63,7 @@ export interface SettingsWindowProps {
 const VALID_SECTIONS: ReadonlyArray<SettingsSection> = [
   "general",
   "appearance",
+  "shortcuts",
   "pages",
   "notifications",
   "widgets",
@@ -280,6 +291,28 @@ export function SettingsWindow({
         >
           <circle cx="12" cy="12" r="9" />
           <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" />
+        </svg>
+      ),
+    },
+    {
+      id: "shortcuts",
+      label: isBn ? "শর্টকাট" : "Shortcuts",
+      iconBg: "linear-gradient(180deg, #ff9f0a 0%, #e07b00 100%)",
+      icon: (p) => (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.85}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-3.5 w-3.5"
+          {...p}
+        >
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
         </svg>
       ),
     },
@@ -1156,6 +1189,188 @@ export function SettingsWindow({
           )}
 
           {/* 3. PAGES */}
+          {section === "shortcuts" &&
+            (() => {
+              const activeShortcuts = resolveHomeShortcuts(settings.homeShortcuts, false);
+              const shortcutMeta: Record<HomeShortcutId, { label: string; desc: string }> = {
+                screenshot: {
+                  label: isBn ? "স্ক্রিনশট (Snipping Tool)" : "Screenshot (Snipping Tool)",
+                  desc: isBn ? "তাৎক্ষণিক স্ক্রিন ক্যাপচার" : "Instant screen capture",
+                },
+                screen_record: {
+                  label: isBn ? "স্ক্রিন রেকর্ড" : "Screen Record",
+                  desc: isBn ? "উইন্ডোজ স্ক্রিন রেকর্ডিং" : "Windows screen recording",
+                },
+                focus: {
+                  label: isBn ? "ফোকাস টাইমার" : "Focus Timer",
+                  desc: isBn ? "পোমোডোরো / ফোকাস সেশন" : "Pomodoro / Focus session",
+                },
+                mic: {
+                  label: isBn ? "মাইক টগল (On/Off)" : "Mic Toggle (On/Off)",
+                  desc: isBn ? "সিস্টেম মাইক্রোফোন মিউট/আনমিউট" : "Mute or unmute system mic",
+                },
+                camera: {
+                  label: isBn ? "ক্যামেরা টগল (On/Off)" : "Camera Toggle (On/Off)",
+                  desc: isBn ? "ওয়েবক্যাম প্রাইভেসি টগল" : "Toggle webcam access",
+                },
+                lock: {
+                  label: isBn ? "পিসি লক" : "Lock PC",
+                  desc: isBn ? "তাৎক্ষণিক লক স্ক্রিন" : "Lock Windows workstation",
+                },
+                dnd: {
+                  label: isBn ? "ডিএনডি / সাইলেন্ট মোড" : "DND / Silent Mode",
+                  desc: isBn ? "নোটিফিকেশন ও সাউন্ড নীরব করুন" : "Silence notifications & sounds",
+                },
+                wifi: {
+                  label: isBn ? "ওয়াইফাই টগল" : "Wi-Fi Toggle",
+                  desc: isBn ? "ওয়াইফাই অন বা অফ করুন" : "Toggle Wi-Fi adapter",
+                },
+                bluetooth: {
+                  label: isBn ? "ব্লুটুথ টগল" : "Bluetooth Toggle",
+                  desc: isBn ? "ব্লুটুথ অন বা অফ করুন" : "Toggle Bluetooth radio",
+                },
+                airplane: {
+                  label: isBn ? "এরোপ্লেন মোড" : "Airplane Mode",
+                  desc: isBn ? "উইন্ডোজ এরোপ্লেন সেটিংস খুলুন" : "Open Windows Airplane settings",
+                },
+                hotspot: {
+                  label: isBn ? "মোবাইল হটস্পট" : "Mobile Hotspot",
+                  desc: isBn ? "উইন্ডোজ হটস্পট সেটিংস খুলুন" : "Open Windows Hotspot settings",
+                },
+              };
+
+              const toggleShortcut = (id: HomeShortcutId) => {
+                const exists = activeShortcuts.includes(id);
+                const next = exists
+                  ? activeShortcuts.filter((item) => item !== id)
+                  : [...activeShortcuts, id];
+                commit({ ...settings, homeShortcuts: next });
+              };
+
+              const moveShortcut = (id: HomeShortcutId, dir: -1 | 1) => {
+                const idx = activeShortcuts.indexOf(id);
+                if (idx < 0) return;
+                const target = idx + dir;
+                if (target < 0 || target >= activeShortcuts.length) return;
+                const copy = [...activeShortcuts];
+                const [removed] = copy.splice(idx, 1);
+                copy.splice(target, 0, removed);
+                commit({ ...settings, homeShortcuts: copy });
+              };
+
+              return (
+                <div className="space-y-4" data-testid="shortcuts-settings-section">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold text-white">
+                        {isBn ? "হোম শর্টকাট কাস্টমাইজ করুন" : "Home Quick Shortcuts"}
+                      </h2>
+                      <p className="text-xs text-white/55">
+                        {isBn
+                          ? "পিসি বা ল্যাপটপ অনুযায়ী আপনার পছন্দের শর্টকাট অন/অফ এবং সাজান (সর্বোচ্চ ৮টি হোমে দেখাবে)।"
+                          : "Enable, disable, and reorder shortcuts for your PC or laptop (up to 8 shown on Home)."}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          commit({ ...settings, homeShortcuts: [...DESKTOP_DEFAULT_SHORTCUTS] })
+                        }
+                        className="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-white/80 hover:bg-white/10"
+                      >
+                        {isBn ? "পিসি ডিফল্ট" : "PC Default"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          commit({ ...settings, homeShortcuts: [...LAPTOP_DEFAULT_SHORTCUTS] })
+                        }
+                        className="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-white/80 hover:bg-white/10"
+                      >
+                        {isBn ? "ল্যাপটপ ডিফল্ট" : "Laptop Default"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void systemIsLaptop().then((laptop) => {
+                            commit({
+                              ...settings,
+                              homeShortcuts: laptop
+                                ? [...LAPTOP_DEFAULT_SHORTCUTS]
+                                : [...DESKTOP_DEFAULT_SHORTCUTS],
+                            });
+                          });
+                        }}
+                        className="cursor-pointer rounded-lg border border-[#0a84ff]/40 bg-[#0a84ff]/15 px-2.5 py-1 text-[11px] font-medium text-[#5ac8fa] hover:bg-[#0a84ff]/25"
+                      >
+                        {isBn ? "অটো ডিটেক্ট" : "Auto-Detect"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="divide-y divide-white/8 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
+                    {ALL_HOME_SHORTCUTS.map((id) => {
+                      const enabled = activeShortcuts.includes(id);
+                      const orderIdx = activeShortcuts.indexOf(id);
+                      const meta = shortcutMeta[id];
+                      return (
+                        <div
+                          key={id}
+                          className="flex items-center justify-between gap-3 px-4 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium text-white">{meta.label}</div>
+                            <div className="text-[11px] text-white/50">{meta.desc}</div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {enabled && (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={orderIdx === 0}
+                                  onClick={() => moveShortcut(id, -1)}
+                                  className="cursor-pointer rounded bg-white/8 px-1.5 py-0.5 text-[11px] text-white/75 disabled:opacity-30"
+                                  aria-label={`Move ${meta.label} up`}
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={orderIdx === activeShortcuts.length - 1}
+                                  onClick={() => moveShortcut(id, 1)}
+                                  className="cursor-pointer rounded bg-white/8 px-1.5 py-0.5 text-[11px] text-white/75 disabled:opacity-30"
+                                  aria-label={`Move ${meta.label} down`}
+                                >
+                                  ↓
+                                </button>
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={enabled}
+                              data-testid={`shortcut-toggle-${id}`}
+                              onClick={() => toggleShortcut(id)}
+                              className={`relative h-5 w-9 cursor-pointer rounded-full transition-colors ${
+                                enabled ? "bg-[#30d158]" : "bg-white/20"
+                              }`}
+                            >
+                              <span
+                                className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white transition-transform ${
+                                  enabled ? "translate-x-4" : "translate-x-0"
+                                }`}
+                              />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
           {section === "pages" && (
             <div className="space-y-6">
               <AppleGroup title={msg.settings.sections.pages}>
