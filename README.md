@@ -14,7 +14,7 @@ Free, open-source, privacy-first Dynamic Island & notch overlay for **Windows 10
 [![React 19](https://img.shields.io/badge/React-19-5AC8FA?style=for-the-badge&logo=react)](https://react.dev/)
 [![Zero Telemetry](https://img.shields.io/badge/Telemetry-Zero-30D158?style=for-the-badge)](./SECURITY.md)
 
-[Download](#download) · [Features](#features) · [Architecture](#architecture) · [Build from Source](#getting-started) · [Roadmap](#delivery-roadmap) · [Contributing](./CONTRIBUTING.md)
+[Download](#download) · [Features](#features) · [Privacy](#why-lumen) · [Architecture](#architecture) · [Build from Source](#getting-started) · [Roadmap](#delivery-roadmap) · [Contributing](./CONTRIBUTING.md)
 
 </div>
 
@@ -31,7 +31,7 @@ Download prebuilt **Windows 10 / 11 (x64)** binaries directly from **[GitHub Rel
 | **Portable Archive (`.zip`)**         | Compressed standalone portable download           | [Download `Lumen-portable-x64.zip`](https://github.com/devabunayem/lumen/releases/latest/download/Lumen-portable-x64.zip)       |
 | **Checksums & MSI**                   | Enterprise `.msi` installer & `SHA256SUMS.txt`    | [Browse All Release Assets](https://github.com/devabunayem/lumen/releases/latest)                                               |
 
-> **Notes:** Requires Microsoft Edge WebView2 Runtime (pre-installed on Windows 11 and modern Windows 10). Because open-source builds are currently unsigned, Windows SmartScreen may ask for confirmation on first launch — choose **More info → Run anyway** (you can verify integrity anytime against `SHA256SUMS.txt`).
+> **SmartScreen & Checksums:** Requires Microsoft Edge WebView2 Runtime (pre-installed on Windows 11 and modern Windows 10). Because open-source builds are currently unsigned, Windows SmartScreen may ask for confirmation on first launch — click **More info → Run anyway**. Every GitHub Release includes `SHA256SUMS.txt` (`certutil -hashfile Lumen_1.0.0_x64-setup.exe SHA256`) so you can verify file integrity or scan with VirusTotal before running.
 
 ---
 
@@ -49,17 +49,17 @@ Lumen brings a calm, pure-black (`#000000`), spring-animated **Dynamic Island / 
 
 ## Features
 
-| Widget / Capability             | Highlights                                                                                                                                                                      |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Music & Synced Lyrics**       | Universal Windows SMTC media controls (Spotify, browsers, local players), album-art accent extraction, animated waveform live activity, offline-cached synced lyrics via LRCLIB |
-| **Offline Prayer Times**        | Accurate offline calculations (`adhan`), preloaded cities (Dhaka, Khulna & more), English/Bangla names, Hijri date, sun-arc timeline, adhan reminders                           |
-| **Pomodoro Focus Timer**        | Configurable focus, short break, and long break cycles, live orange countdown ring in the collapsed pill, daily focus statistics                                                |
-| **To-Do List**                  | Fast inline task creation, due-time reminders, calendar due indicator, local SQLite persistence with JSON export/import                                                         |
-| **Water Tracker**               | Editable daily hydration goal (default 1.5 L), circular gradient gauge, quick 250 ml logging with 5-second undo, weekly history                                                 |
-| **File & Link Shelf**           | Drag files, folders, text, or URLs straight onto the pill — referenced locally without copying                                                                                  |
-| **Privacy-First Notifications** | Pill toast popups with click-to-focus, swipe-to-dismiss, screen-share auto-silence, Focus Assist sync, sensitive keyword masking                                                |
-| **System HUDs**                 | Compact 64 px popups for Volume, Brightness, Mute, Caps Lock, Battery/Charging, Bluetooth, Do Not Disturb, and Mic/Camera indicators                                            |
-| **Optional Ask (AI)**           | Bring-your-own API key stored strictly in Windows Credential Manager (disabled with zero network calls unless configured)                                                       |
+| Widget / Capability               | Highlights                                                                                                                                                                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Music & Live Media**            | Universal Windows SMTC media controls (Spotify, browsers) + audible WASAPI fallback for dedicated offline players (`VLC`, `PotPlayer`, `mpv`), album-art accent extraction, animated waveform live activity, inline volume/seek |
+| **Offline Prayer Times**          | Accurate offline calculations (`adhan`), preloaded cities (Dhaka, Khulna & more), English/Bangla names, Hijri date, sun-arc timeline, adhan reminders                                                                           |
+| **Calendar Hub & Focus Flow**     | Unified Month/Week calendar, inline Quick-Add (`Ctrl+N`), natural English/Banglish parsing, drag-and-drop scheduling, prayer-anchored reminders, `ICS`/`Google`/`Outlook` sync, and `25/5/15` Focus Flow timer                  |
+| **Home Hydration (`WaterCard`)**  | Compact daily hydration ring (`1500 ml` default), 1-tap `+250 ml` log, animated water tank & long-press `150/250/500 ml` serving picker right on Home                                                                           |
+| **System & Shelf (`Page 3`)**     | Local File Shelf (`50` max, native picker + OS drag-drop), visibility-gated `1 Hz` CPU/RAM/GPU/Network sparklines, and searchable Clipboard history (`30` unpinned + `10` pinned + `30s` auto-wiped secrets)                    |
+| **In-Notch Onboarding & Privacy** | 6-step in-notch setup (`S1–S8`), 100% opt-in defaults (GPS, notifications & sounds OFF), `WDA_EXCLUDEFROMCAPTURE` screen-share hiding, sanitized log export, and 2-step data wipe                                               |
+| **Privacy-First Notifications**   | Opt-in toast popups with click-to-focus, swipe-to-dismiss, screen-share auto-silence, Focus Assist sync, sensitive keyword masking                                                                                              |
+| **System HUDs**                   | Compact 64 px popups for Volume, Brightness, Mute, Caps Lock, Battery/Charging, Bluetooth, Do Not Disturb, and Mic/Camera indicators                                                                                            |
+| **Optional Ask (AI)**             | Bring-your-own API key stored strictly in Windows Credential Manager (disabled with zero network calls unless configured)                                                                                                       |
 
 ---
 
