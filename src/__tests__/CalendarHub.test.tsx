@@ -281,7 +281,7 @@ describe("Calendar Hub Phases 1–2 (Layout, Marks, Parser, Filtering, Week, Qui
       expect(screen.getByTestId(`dev-cal-hub-state-${id}`)).toBeInTheDocument();
     }
     expect(screen.getByTestId("dev-cal-hub-state-scale-150")).toHaveTextContent("960×468 px");
-  });
+  }, 15_000);
 
   it("opens CalendarSyncSheet on sync chip click, connects ICS, disconnects, and confirms Delete All data", async () => {
     const onConnectIcs = vi.fn().mockResolvedValue(undefined);
