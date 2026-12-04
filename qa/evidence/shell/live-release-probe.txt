@@ -1,0 +1,5 @@
+﻿=== LIVE RELEASE LUMEN.EXE PROBE ===
+StartupMs_to_HWND=370 | HWND=591968 | Lumen_PID=23812 | Lumen_WS_MB=63.98 | Lumen_Handles=699 | ChildWebViewCount=1 | ChildWebView_WS_MB=127.62 | Total_WS_MB=191.6
+ExStyle=0xC0138 | WS_EX_TRANSPARENT=True | WS_EX_TOPMOST=True | WS_EX_NOACTIVATE=False | StoleFocus=False
+SingleInstance_AfterSecondLaunch_LumenCount=1 | SecondExited=True
+APPDATA_Lumen_Count=0

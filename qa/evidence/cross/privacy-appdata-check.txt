@@ -1,0 +1,15 @@
+﻿=== APPDATA PRIVACY CHECK ===
+LogSizeBytes=12300 | LogLines=192
+LogTokenPatternHits=0
+LogSampleFirst10Lines (redacted check):
+[2026-11-24T18:56:49.113433+00:00] Lumen v1.0.0 started
+[2026-11-24T21:13:03.773831100+00:00] Lumen v1.0.0 started
+[2026-11-24T21:31:30.165703700+00:00] Lumen v1.0.0 started
+[2026-11-24T21:51:12.905835300+00:00] Lumen v1.0.0 started
+[2026-11-25T06:54:14.754122700+00:00] Lumen v1.0.0 started
+[2026-11-25T07:05:12.452203500+00:00] Lumen v1.0.0 started
+[2026-11-25T07:21:21.475576700+00:00] Lumen v1.0.0 started
+[2026-11-25T07:30:43.086675900+00:00] Lumen v1.0.0 started
+[2026-11-25T07:34:27.002070400+00:00] Lumen v1.0.0 started
+[2026-11-25T07:41:08.806039100+00:00] Lumen v1.0.0 started
+SettingsKeysPresent: location_opt_in= | notifications_enabled= | sound_enabled= | hide_from_screen_sharing= | start_with_windows=

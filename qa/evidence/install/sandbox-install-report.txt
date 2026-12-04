@@ -1,0 +1,40 @@
+﻿=== LUMEN PHASE 2 SANDBOX INSTALL AUDIT ===
+[15:52:55.059] OS: Microsoft Windows NT 10.0.26100.0
+[15:52:55.126] Setup source exists: True
+[15:52:55.128] --- PRE-INSTALL STATE ---
+[15:52:55.148] APPDATA\Lumen exists: False
+[15:52:55.153] LOCALAPPDATA\Lumen exists: False
+[15:52:55.185] HKCU Run Lumen pre-install: 
+[15:52:55.185] --- INSTALLING NSIS SETUP (/S) ---
+[15:52:57.681] Installer exit code: 0
+[15:52:59.753] Installed exe: C:\Users\WDAGUtilityAccount\AppData\Local\Lumen\lumen.exe
+[15:52:59.821] Install dir files: lumen.exe, uninstall.exe
+[15:52:59.876] Start Menu shortcuts: C:\Users\WDAGUtilityAccount\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Lumen.lnk
+[15:52:59.876] --- FIRST LAUNCH (UNCONSENTED) ---
+[15:53:12.105] Running processes after 12s:
+[15:53:12.119]   lumen (PID 7452): WS=46.46MB | Handles=468
+[15:53:12.123]   msedgewebview2 (PID 5028): WS=109.23MB | Handles=1189
+[15:53:12.127]   msedgewebview2 (PID 6252): WS=86.43MB | Handles=675
+[15:53:12.131]   msedgewebview2 (PID 6816): WS=9.61MB | Handles=151
+[15:53:12.135]   msedgewebview2 (PID 7192): WS=113.4MB | Handles=1213
+[15:53:12.138]   msedgewebview2 (PID 7336): WS=9.28MB | Handles=150
+[15:53:12.143]   msedgewebview2 (PID 7456): WS=19.4MB | Handles=190
+[15:53:12.149]   msedgewebview2 (PID 7680): WS=39.34MB | Handles=353
+[15:53:12.155]   msedgewebview2 (PID 7872): WS=58.52MB | Handles=603
+[15:53:12.159]   msedgewebview2 (PID 7896): WS=41.2MB | Handles=370
+[15:53:12.163]   msedgewebview2 (PID 7936): WS=19.49MB | Handles=187
+[15:53:12.167]   msedgewebview2 (PID 8056): WS=92.04MB | Handles=299
+[15:53:12.170]   msedgewebview2 (PID 8296): WS=81.38MB | Handles=283
+[15:53:12.177] HKCU Run Lumen after first launch: 
+[15:53:12.183] settings.json exists: False
+[15:53:12.213] APPDATA\Lumen files:
+[15:53:16.480] Outbound non-loopback TCP connections: 1
+[15:53:16.538]   7896 -> 150.171.28.16:443 (Established)
+[15:53:17.074] Saved sandbox-first-run.png (1623x881)
+[15:53:17.086] --- UNINSTALL TEST (/S) ---
+[15:53:19.212] Uninstaller found: C:\Users\WDAGUtilityAccount\AppData\Local\Lumen\uninstall.exe
+[15:53:20.272] Uninstaller exit code: 0
+[15:53:22.291] HKCU Run Lumen after uninstall: ''
+[15:53:22.296] Install exe still exists: False
+[15:53:22.300] APPDATA\Lumen still exists (expected after silent /S since prompt is skipped): False
+[15:53:22.307] === SANDBOX AUDIT COMPLETE ===

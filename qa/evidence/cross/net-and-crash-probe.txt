@@ -1,0 +1,6 @@
+﻿=== EXT TCP ENDPOINTS & CRASH GUARD PROBE ===
+ExternalTCPCount=3
+msedgewebview2 (PID 10892) -> 52.98.54.130:443 [Established]
+msedgewebview2 (PID 10892) -> 52.98.54.130:443 [Established]
+lumen (PID 16744) -> 188.40.99.226:443 [Established]
+After forced kill: APPDATA\Lumen files:

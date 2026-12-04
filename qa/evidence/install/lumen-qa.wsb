@@ -1,0 +1,19 @@
+<Configuration>
+  <VGpu>Enable</VGpu>
+  <Networking>Enable</Networking>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>d:\Real client project\Personal Project\Lumen\qa</HostFolder>
+      <SandboxFolder>C:\LumenQA</SandboxFolder>
+      <ReadOnly>false</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>d:\Real client project\Personal Project\Lumen\src-tauri\target\release\bundle\nsis</HostFolder>
+      <SandboxFolder>C:\LumenBundle</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <Command>powershell -ExecutionPolicy Bypass -File C:\LumenQA\evidence\install\run-sandbox-qa.ps1</Command>
+  </LogonCommand>
+</Configuration>

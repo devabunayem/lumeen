@@ -1,0 +1,13 @@
+﻿=== LIVE 60S IDLE PERF & NETWORK SAMPLE (lumen.exe) ===
+Sample=1 | CPU_Pct=0.68% | Lumen_WS=13.32MB | Child_WS=14.42MB | Total_WS=27.74MB | Handles=2414 | Threads=51 | ExtTCP=3
+Sample=2 | CPU_Pct=0.68% | Lumen_WS=14.11MB | Child_WS=18.32MB | Total_WS=32.43MB | Handles=2415 | Threads=51 | ExtTCP=3
+Sample=3 | CPU_Pct=0.55% | Lumen_WS=14.27MB | Child_WS=22.19MB | Total_WS=36.46MB | Handles=2419 | Threads=51 | ExtTCP=3
+Sample=4 | CPU_Pct=0.43% | Lumen_WS=14.68MB | Child_WS=25.33MB | Total_WS=40.01MB | Handles=2434 | Threads=51 | ExtTCP=3
+Sample=5 | CPU_Pct=0.62% | Lumen_WS=14.5MB | Child_WS=28.36MB | Total_WS=42.86MB | Handles=2426 | Threads=49 | ExtTCP=3
+Sample=6 | CPU_Pct=0.37% | Lumen_WS=14.52MB | Child_WS=31.55MB | Total_WS=46.07MB | Handles=2415 | Threads=49 | ExtTCP=3
+Sample=7 | CPU_Pct=0.55% | Lumen_WS=14.45MB | Child_WS=31.88MB | Total_WS=46.32MB | Handles=2380 | Threads=44 | ExtTCP=3
+Sample=8 | CPU_Pct=0.43% | Lumen_WS=14.51MB | Child_WS=31.88MB | Total_WS=46.39MB | Handles=2380 | Threads=44 | ExtTCP=3
+Sample=9 | CPU_Pct=0.39% | Lumen_WS=14.86MB | Child_WS=31.89MB | Total_WS=46.75MB | Handles=2382 | Threads=44 | ExtTCP=3
+Sample=10 | CPU_Pct=0.41% | Lumen_WS=14.6MB | Child_WS=35.46MB | Total_WS=50.06MB | Handles=2392 | Threads=42 | ExtTCP=3
+Sample=11 | CPU_Pct=0.59% | Lumen_WS=14.87MB | Child_WS=41.29MB | Total_WS=56.16MB | Handles=2394 | Threads=42 | ExtTCP=3
+Sample=12 | CPU_Pct=0.57% | Lumen_WS=16.09MB | Child_WS=41.49MB | Total_WS=57.58MB | Handles=2389 | Threads=42 | ExtTCP=3
