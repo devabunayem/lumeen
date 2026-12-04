@@ -49,7 +49,7 @@ A concise, living overview of shipped capabilities and upcoming additions for **
 - Privacy-first Notification Toast with swipe-to-dismiss, OTP/PIN/currency keyword masking, allow/deny lists, and Focus Assist quiet respect
 - Compact `64 px` System HUDs for Volume, Mute, Caps Lock, and Battery/AC
 - Separate on-demand **Settings Window** (General, Appearance, Pages Reorder/Hide, Notifications, Widgets, Plugins, About) + English & Bangla (`বাংলা`) localization + animated **Lumi** mascot
-- Sandboxed third-party **Plugin SDK** (`%APPDATA%\Lumen\plugins`, `<iframe sandbox="allow-scripts">`), crash-safe rotating logs (`%APPDATA%\Lumen\logs\lumen.log`), and automated GitHub Release `.exe`/`.msi`/`.zip` builds
+- Sandboxed third-party **Plugin SDK** (`%APPDATA%\io.etarnity.lumen\plugins`, `<iframe sandbox="allow-scripts">`), crash-safe rotating logs (`%APPDATA%\io.etarnity.lumen\logs\lumen.log`), and automated GitHub Release `.exe`/`.msi`/`.zip` builds
 
 ---
 

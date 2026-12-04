@@ -19,6 +19,6 @@ If `Ctrl+Alt+L` or `Ctrl+Alt+Space` is already registered by another app (such a
 
 ## 5. Logs & Resetting Preferences
 
-- **Crash & startup logs:** `%APPDATA%\Lumen\logs\lumen.log`
-- **Settings file:** `%APPDATA%\Lumen\settings.json` (delete or edit while closed to reset to defaults)
-- **Database (To-Do, Water, Shelf, Lyrics cache):** `%APPDATA%\Lumen\lumen.db`
+- **Crash & startup logs:** `%APPDATA%\io.etarnity.lumen\logs\lumen.log`
+- **Settings file:** `%APPDATA%\io.etarnity.lumen\settings.json` (delete or edit while closed to reset to defaults)
+- **Database (To-Do, Water, Shelf, Lyrics cache):** `%APPDATA%\io.etarnity.lumen\lumen.db`

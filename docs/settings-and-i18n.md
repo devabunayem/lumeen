@@ -1,6 +1,6 @@
 # Settings Architecture, Multi-Monitor & Localization
 
-## Versioned Settings Schema (`%APPDATA%/Lumen/settings.json`)
+## Versioned Settings Schema (`%APPDATA%/io.etarnity.lumen/settings.json`)
 
 - `lumen_core::LumenSettings` persists all user configuration in JSON with `version: 1` (`NFR-REL-2`).
 - `LumenSettings::load_or_migrate` automatically repairs out-of-range numeric settings, missing keys, invalid shape/scale strings, or `version: 0` payloads without failing startup.

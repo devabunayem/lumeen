@@ -10,7 +10,7 @@
   - `SystemNotificationWatcher` is strictly lazy (`Option<...>`): zero WinRT listener overhead when `notifications_enabled` is `false` (default).
   - Prayer schedule refresh runs at **1 / 30 Hz** (`30 s`), using offline `adhan` trigonometry.
 - **On-Demand Settings WebView (`Section 7.5`):** The `settings` window is dynamically created only when opened and destroyed upon close so idle WebView2 RAM stays focused solely on the island surface.
-- **Crash-Safe Diagnostics (`NFR-REL-1`):** Startup events and unexpected panics are logged to `%APPDATA%\Lumen\logs\lumen.log` with automatic 2 MB rotation.
+- **Crash-Safe Diagnostics (`NFR-REL-1`):** Startup events and unexpected panics are logged to `%APPDATA%\io.etarnity.lumen\logs\lumen.log` with automatic 2 MB rotation.
 
 ## Automated Quality Gates Verified for `v1.0.0`
 

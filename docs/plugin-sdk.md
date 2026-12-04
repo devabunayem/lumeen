@@ -3,11 +3,11 @@
 Lumen supports two extension paths (`FR-PL-1..3`):
 
 1. **Built-in TypeScript Widget Contract (`src/widgets/types.ts` & `src/widgets/registry.ts`):** First-class React widgets contributed directly to this repository.
-2. **Third-Party Sandboxed Plugins (`%APPDATA%\Lumen\plugins\<plugin-id>\`):** User-installed web widgets loaded at startup into a strict `<iframe sandbox="allow-scripts">` container.
+2. **Third-Party Sandboxed Plugins (`%APPDATA%\io.etarnity.lumen\plugins\<plugin-id>\`):** User-installed web widgets loaded at startup into a strict `<iframe sandbox="allow-scripts">` container.
 
 ## `manifest.json` Specification
 
-Place a folder inside `%APPDATA%\Lumen\plugins\` containing `manifest.json` and your entry HTML/JS file:
+Place a folder inside `%APPDATA%\io.etarnity.lumen\plugins\` containing `manifest.json` and your entry HTML/JS file:
 
 ```json
 {
