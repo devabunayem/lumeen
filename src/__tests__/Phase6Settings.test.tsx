@@ -21,7 +21,7 @@ describe("Phase 6 Settings, Mascot & Bangla i18n", () => {
     fireEvent.click(downButtons[0]);
     expect(onCommit).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        pageOrder: ["system_shelf", "calendar_hub"],
+        pageOrder: ["notifications_feed", "calendar_hub", "system_shelf"],
       }),
     );
   });

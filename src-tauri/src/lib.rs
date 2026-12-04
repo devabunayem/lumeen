@@ -42,22 +42,25 @@ use lumen_sync::microsoft::connect_microsoft_pkce;
 use lumen_sync::oauth::open_browser_url;
 use lumen_sync::{cache_window_bounds, disconnect_provider, push_task_to_provider, sync_provider};
 use lumen_windows::{
-    ClipboardChipSnapshot, GlobalHotkeyManager, HotkeyAction, HudEvent, OpenMeteoWeather,
-    SystemTelemetrySampler, SystemTelemetrySnapshot, acquire_single_instance_mutex, battery_status,
+    ClipboardChipSnapshot, GlobalHotkeyManager, HotkeyAction, HudEvent, InstalledAppEntry,
+    OpenMeteoWeather, SystemTelemetrySampler, SystemTelemetrySnapshot,
+    acquire_single_instance_mutex, activate_app_for_notification, battery_status,
     capture_screen_to_png, check_dev_ports, classify_and_mask_clipboard, classify_clipboard_kind,
     clear_clipboard_if_matching, clipboard_preview_text, compute_pill_screen_rect,
-    compute_top_center_position, cursor_screen_pos, fetch_latest_github_release,
-    fetch_open_meteo_weather, get_windows_location_opt_in, is_camera_access_allowed,
-    is_caps_lock_on, is_keep_awake, is_laptop_device, is_other_app_fullscreen,
-    is_screen_capture_active, is_windows_toast_notifications_enabled, launch_screen_recording,
-    launch_snipping_screenshot, lock_workstation, ocr_screen_to_clipboard,
-    open_camera_privacy_settings, open_shell_target, open_windows_location_settings,
-    open_windows_notification_settings, pick_shelf_files, privacy_device_status,
-    quick_radios_status, read_clipboard_text, set_autostart_enabled, set_click_through,
-    set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture,
-    set_windows_toast_notifications_enabled, toggle_radio_kind, write_clipboard_text,
+    compute_top_center_position, cursor_screen_pos, extract_app_icon_data_url,
+    fetch_latest_github_release, fetch_open_meteo_weather, get_windows_location_opt_in,
+    is_airplane_mode_on, is_camera_access_allowed, is_caps_lock_on, is_keep_awake,
+    is_laptop_device, is_other_app_fullscreen, is_screen_capture_active, is_windows_dnd_enabled,
+    is_windows_toast_notifications_enabled, launch_camera_app, launch_custom_app_target,
+    launch_screen_recording, launch_snipping_screenshot, list_installed_windows_apps,
+    lock_workstation, ocr_screen_to_clipboard, open_shell_target, open_windows_location_settings,
+    open_windows_notification_settings, pick_app_executable, pick_shelf_files,
+    privacy_device_status, quick_radios_status, read_clipboard_image, read_clipboard_text,
+    set_autostart_enabled, set_click_through, set_keep_awake, set_window_bounds_atomic,
+    set_window_exclude_from_capture, set_windows_dnd_enabled, toggle_radio_kind,
+    write_clipboard_png_bytes, write_clipboard_text,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{
@@ -121,6 +124,7 @@ struct AppState {
     pomodoro: Arc<Mutex<PomodoroController>>,
     notify_config: Arc<Mutex<NotificationPrivacyConfig>>,
     notify_seq: Arc<Mutex<u64>>,
+    recent_notifications: Arc<Mutex<Vec<RecentNotificationItem>>>,
     settings: Arc<Mutex<LumenSettings>>,
     settings_path: PathBuf,
     plugins_dir: PathBuf,
@@ -170,11 +174,49 @@ struct PauseStatePayload {
     remaining_secs: u64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RecentNotificationItem {
+    id: u64,
+    app_name: String,
+    title: String,
+    body: String,
+    app_icon_data_url: Option<String>,
+    source_app_id: Option<String>,
+    received_at: String,
+}
+
+fn record_recent_notification(
+    store: &Arc<Mutex<Vec<RecentNotificationItem>>>,
+    popup: &NotificationPopup,
+) -> Option<Vec<RecentNotificationItem>> {
+    let Ok(mut guard) = store.lock() else {
+        return None;
+    };
+    guard.insert(
+        0,
+        RecentNotificationItem {
+            id: popup.id,
+            app_name: popup.app_name.clone(),
+            title: popup.title.clone(),
+            body: popup.body.clone(),
+            app_icon_data_url: popup.app_icon_data_url.clone(),
+            source_app_id: popup.source_app_id.clone(),
+            received_at: Utc::now().to_rfc3339(),
+        },
+    );
+    if guard.len() > 40 {
+        guard.truncate(40);
+    }
+    Some(guard.clone())
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct QuickTogglesState {
     wifi: Option<bool>,
     bluetooth: Option<bool>,
+    airplane: bool,
     focus: bool,
     mic_muted: bool,
     mic_in_use: bool,
@@ -743,9 +785,11 @@ fn sync_focus_side_effects(
         if !silent_flag.load(Ordering::Relaxed) {
             silent_flag.store(true, Ordering::Relaxed);
             managed_silent.store(true, Ordering::Relaxed);
+            let _ = set_windows_dnd_enabled(true);
         }
     } else if managed_silent.swap(false, Ordering::Relaxed) {
         silent_flag.store(false, Ordering::Relaxed);
+        let _ = set_windows_dnd_enabled(false);
     }
 
     if pom_snap.running && pom_snap.phase == PomodoroPhase::Focus {
@@ -1025,21 +1069,88 @@ fn notify_push_test(
         .map_err(|_| "notify seq mutex poisoned".to_string())?;
     *seq = seq.saturating_add(1);
     let silent = state.silent_mode.load(Ordering::Relaxed);
-    let filtered = filter_notification(
-        *seq,
-        &app_name,
-        &title,
-        &body,
-        &cfg,
-        false,
-        is_focus_assist_quiet() || silent,
-    );
+    let quiet = is_focus_assist_quiet() || silent;
+    if let Some(ref feed_item) =
+        filter_notification(*seq, &app_name, &title, &body, &cfg, false, false)
+        && let Some(recent_list) =
+            record_recent_notification(&state.recent_notifications, feed_item)
+        && let Some(win) = app.get_webview_window("island")
+    {
+        let _ = win.emit("lumen://recent-notifications-updated", &recent_list);
+    }
+    let filtered = if quiet {
+        None
+    } else {
+        filter_notification(*seq, &app_name, &title, &body, &cfg, false, false)
+    };
     if let Some(ref popup) = filtered
         && let Some(win) = app.get_webview_window("island")
     {
         let _ = win.emit("lumen://notification-popup", popup);
     }
     Ok(filtered)
+}
+
+#[tauri::command]
+fn notifications_recent_list(state: State<'_, AppState>) -> Vec<RecentNotificationItem> {
+    state
+        .recent_notifications
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn notifications_recent_clear(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Vec<RecentNotificationItem> {
+    if let Ok(mut guard) = state.recent_notifications.lock() {
+        guard.clear();
+    }
+    let empty = Vec::<RecentNotificationItem>::new();
+    let _ = app.emit("lumen://recent-notifications-updated", &empty);
+    empty
+}
+
+#[tauri::command]
+async fn notifications_activate_app(
+    source_app_id: Option<String>,
+    app_name: String,
+) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        activate_app_for_notification(source_app_id.as_deref(), &app_name)
+    })
+    .await
+    .map_err(|e| format!("activate app error: {e}"))?
+}
+
+#[tauri::command]
+async fn system_list_installed_apps() -> Result<Vec<InstalledAppEntry>, String> {
+    tokio::task::spawn_blocking(list_installed_windows_apps)
+        .await
+        .map_err(|e| format!("list installed apps error: {e}"))?
+}
+
+#[tauri::command]
+async fn system_pick_app_executable() -> Result<Option<InstalledAppEntry>, String> {
+    tokio::task::spawn_blocking(pick_app_executable)
+        .await
+        .map_err(|e| format!("pick app exe error: {e}"))?
+}
+
+#[tauri::command]
+async fn system_launch_app(target: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || launch_custom_app_target(&target))
+        .await
+        .map_err(|e| format!("launch app error: {e}"))?
+}
+
+#[tauri::command]
+async fn system_app_icon(target: String) -> Result<Option<String>, String> {
+    tokio::task::spawn_blocking(move || extract_app_icon_data_url(&target))
+        .await
+        .map_err(|e| format!("app icon error: {e}"))
 }
 
 #[tauri::command]
@@ -1080,20 +1191,13 @@ fn settings_get(state: State<'_, AppState>) -> Result<LumenSettings, String> {
     Ok(guard.clone())
 }
 
-#[tauri::command]
-fn settings_update(
-    settings: LumenSettings,
-    app: tauri::AppHandle,
-    state: State<'_, AppState>,
+fn apply_settings_update(
+    mut clean: LumenSettings,
+    prev: LumenSettings,
+    app: &tauri::AppHandle,
+    state: &State<'_, AppState>,
 ) -> Result<SettingsUpdateResult, String> {
-    let mut clean = settings;
     clean.normalize();
-
-    let prev = state
-        .settings
-        .lock()
-        .map_err(|_| "settings mutex poisoned".to_string())?
-        .clone();
 
     // Never let a stale SettingsWindow payload reset completed onboarding;
     // explicit replay uses `onboarding_set_state`.
@@ -1129,13 +1233,22 @@ fn settings_update(
 
     clean.save_to_path(&state.settings_path)?;
 
-    if let Ok(mut cfg) = state.config.lock() {
+    if clean.hide_in_fullscreen != prev.hide_in_fullscreen
+        && let Ok(mut cfg) = state.config.lock()
+    {
         cfg.hide_in_fullscreen = clean.hide_in_fullscreen;
     }
-    if let Ok(mut ncfg) = state.notify_config.lock() {
+    if clean.notifications_enabled != prev.notifications_enabled
+        && let Ok(mut ncfg) = state.notify_config.lock()
+    {
         ncfg.enabled = clean.notifications_enabled;
+        if let Ok(json) = serde_json::to_string(&*ncfg) {
+            let _ = state.storage.set_kv("notify_privacy_config", &json);
+        }
     }
-    if let Ok(mut machine) = state.machine.lock() {
+    if clean.minimal_notch != prev.minimal_notch
+        && let Ok(mut machine) = state.machine.lock()
+    {
         machine.set_minimal_mode(clean.minimal_notch);
     }
     if let Ok(mut guard) = state.settings.lock() {
@@ -1164,22 +1277,31 @@ fn settings_update(
         let _ = hide_item.set_checked(clean.hide_from_screen_sharing);
     }
 
+    let prev_focus_cfg = focus_config_from_settings(&prev);
     let next_focus_cfg = focus_config_from_settings(&clean);
-    let pom_cfg = next_focus_cfg.to_pomodoro_config(true);
-    let pom_snap = if let Ok(mut p) = state.pomodoro.lock() {
-        p.update_config(pom_cfg);
-        p.snapshot()
-    } else {
-        PomodoroController::new(pom_cfg, 0).snapshot()
-    };
-    if let Ok(mut fe) = state.focus_engine.lock() {
-        fe.update_config(next_focus_cfg);
-        let focus_state = fe.snapshot(&pom_snap);
-        let _ = app.emit("lumen://focus-flow-updated", focus_state);
+    if next_focus_cfg != prev_focus_cfg {
+        let pom_cfg = next_focus_cfg.to_pomodoro_config(true);
+        let pom_snap = if let Ok(mut p) = state.pomodoro.lock() {
+            p.update_config(pom_cfg);
+            p.snapshot()
+        } else {
+            PomodoroController::new(pom_cfg, 0).snapshot()
+        };
+        if let Ok(mut fe) = state.focus_engine.lock() {
+            fe.update_config(next_focus_cfg);
+            let focus_state = fe.snapshot(&pom_snap);
+            let _ = app.emit("lumen://focus-flow-updated", focus_state);
+        }
+        let _ = app.emit("lumen://pomodoro-tick", pom_snap);
     }
-    let _ = app.emit("lumen://pomodoro-tick", pom_snap);
 
-    if let Some(window) = app.get_webview_window("island") {
+    let layout_changed = clean.monitor_mode != prev.monitor_mode
+        || clean.monitor_index != prev.monitor_index
+        || clean.position_offset_x != prev.position_offset_x
+        || clean.scale != prev.scale
+        || clean.shape_style != prev.shape_style
+        || clean.minimal_notch != prev.minimal_notch;
+    if layout_changed && let Some(window) = app.get_webview_window("island") {
         let (_expanded, hidden, _is_hud) =
             state.surface_mode.lock().map(|g| *g).unwrap_or_default();
         if !hidden {
@@ -1201,6 +1323,44 @@ fn settings_update(
         hotkey_warning,
         autostart_warning,
     })
+}
+
+#[tauri::command]
+fn settings_update(
+    settings: LumenSettings,
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SettingsUpdateResult, String> {
+    let prev = state
+        .settings
+        .lock()
+        .map_err(|_| "settings mutex poisoned".to_string())?
+        .clone();
+    apply_settings_update(settings, prev, &app, &state)
+}
+
+#[tauri::command]
+fn settings_patch(
+    patch: serde_json::Map<String, serde_json::Value>,
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SettingsUpdateResult, String> {
+    let prev = state
+        .settings
+        .lock()
+        .map_err(|_| "settings mutex poisoned".to_string())?
+        .clone();
+    let mut base_value =
+        serde_json::to_value(&prev).map_err(|e| format!("settings serialize error: {e}"))?;
+    let base_map = base_value
+        .as_object_mut()
+        .ok_or_else(|| "settings must serialize to object".to_string())?;
+    for (key, value) in patch {
+        base_map.insert(key, value);
+    }
+    let merged: LumenSettings =
+        serde_json::from_value(base_value).map_err(|e| format!("settings patch error: {e}"))?;
+    apply_settings_update(merged, prev, &app, &state)
 }
 
 async fn open_settings_window_section(
@@ -1409,19 +1569,27 @@ async fn system_launch_screen_recording(app: tauri::AppHandle) -> Result<(), Str
 #[tauri::command]
 async fn system_toggle_camera() -> Result<bool, String> {
     tokio::task::spawn_blocking(|| {
-        open_camera_privacy_settings()?;
+        launch_camera_app()?;
         Ok(is_camera_access_allowed())
     })
     .await
-    .map_err(|e| format!("camera settings error: {e}"))?
+    .map_err(|e| format!("camera launch error: {e}"))?
 }
 
 #[tauri::command]
-fn system_toggle_silent_mode(enabled: Option<bool>, state: State<'_, AppState>) -> bool {
-    let next = enabled.unwrap_or_else(|| !state.silent_mode.load(Ordering::Relaxed));
-    state.silent_mode.store(next, Ordering::Relaxed);
-    let _ = set_windows_toast_notifications_enabled(!next);
-    next
+async fn system_toggle_silent_mode(
+    enabled: Option<bool>,
+    state: State<'_, AppState>,
+) -> Result<bool, String> {
+    let actual = tokio::task::spawn_blocking(move || {
+        let next = enabled.unwrap_or_else(|| !is_windows_dnd_enabled());
+        let _ = set_windows_dnd_enabled(next);
+        is_windows_dnd_enabled()
+    })
+    .await
+    .map_err(|e| format!("toggle silent mode error: {e}"))?;
+    state.silent_mode.store(actual, Ordering::Relaxed);
+    Ok(actual)
 }
 
 #[tauri::command]
@@ -1460,9 +1628,12 @@ async fn system_quick_toggles_state(
                 s.running && matches!(s.phase, PomodoroPhase::Focus)
             })
             .unwrap_or(false);
-    let silent_mode = state.silent_mode.load(Ordering::Relaxed);
+    let win_silent = is_windows_dnd_enabled();
+    state.silent_mode.store(win_silent, Ordering::Relaxed);
+    let silent_mode = win_silent;
     tokio::task::spawn_blocking(move || {
         let (wifi, bluetooth) = quick_radios_status();
+        let airplane = is_airplane_mode_on();
         let mic_muted = get_mic_muted();
         let (camera_in_use, mic_in_use) = privacy_device_status();
         let camera_enabled = is_camera_access_allowed();
@@ -1470,6 +1641,7 @@ async fn system_quick_toggles_state(
         QuickTogglesState {
             wifi,
             bluetooth,
+            airplane,
             focus,
             mic_muted,
             mic_in_use,
@@ -2717,10 +2889,36 @@ fn clipboard_get_latest(state: State<'_, AppState>) -> Result<ClipboardChipSnaps
 }
 
 #[tauri::command]
-fn clipboard_copy_latest(state: State<'_, AppState>) -> Result<ClipboardChipSnapshot, String> {
+fn clipboard_copy_latest(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<ClipboardChipSnapshot, String> {
     if let Some(raw) = read_clipboard_text()
         && !raw.trim().is_empty()
     {
+        if let Some(img_path) = raw.strip_prefix("lumen-img-file:") {
+            let png_bytes =
+                std::fs::read(img_path).map_err(|e| format!("failed to read copied image: {e}"))?;
+            write_clipboard_png_bytes(&png_bytes)?;
+            let snap = ClipboardChipSnapshot {
+                display_text: "Image".into(),
+                sensitive: false,
+                raw_hash: Path::new(img_path)
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("img")
+                    .to_string(),
+                has_content: true,
+            };
+            let _ = app.emit("lumen://clipboard-updated", &snap);
+            if let Ok(list) =
+                assemble_clipboard_history_list(&state.storage, &state.clipboard_secret)
+            {
+                let _ = app.emit("lumen://clipboard-history-updated", &list);
+            }
+            return Ok(snap);
+        }
+
         write_clipboard_text(&raw)?;
         let snap = classify_and_mask_clipboard(&raw);
         if snap.sensitive
@@ -2817,6 +3015,27 @@ fn clipboard_history_copy(
             .get_clipboard_entry_content(id)?
             .ok_or_else(|| "clipboard entry not found".to_string())?
     };
+
+    if let Some(img_path) = raw.strip_prefix("lumen-img-file:") {
+        let png_bytes =
+            std::fs::read(img_path).map_err(|e| format!("failed to read copied image: {e}"))?;
+        write_clipboard_png_bytes(&png_bytes)?;
+        let snap = ClipboardChipSnapshot {
+            display_text: "Image".into(),
+            sensitive: false,
+            raw_hash: Path::new(img_path)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("img")
+                .to_string(),
+            has_content: true,
+        };
+        let _ = app.emit("lumen://clipboard-updated", &snap);
+        if let Ok(list) = assemble_clipboard_history_list(&state.storage, &state.clipboard_secret) {
+            let _ = app.emit("lumen://clipboard-history-updated", &list);
+        }
+        return Ok(snap);
+    }
 
     write_clipboard_text(&raw)?;
     let snap = classify_and_mask_clipboard(&raw);
@@ -3010,7 +3229,7 @@ pub fn run() {
                 Arc::new(Mutex::new(None));
             let clipboard_capture_paused = Arc::new(AtomicBool::new(false));
             let is_fullscreen = Arc::new(AtomicBool::new(false));
-            let silent_mode = Arc::new(AtomicBool::new(false));
+            let silent_mode = Arc::new(AtomicBool::new(is_windows_dnd_enabled()));
             let focus_managed_silent = Arc::new(AtomicBool::new(false));
             let last_calendar_sync = Arc::new(Mutex::new(None));
             let is_expanded = Arc::new(AtomicBool::new(false));
@@ -3043,6 +3262,8 @@ pub fn run() {
             initial_notify_config.enabled = initial_settings.notifications_enabled;
             let shared_notify_config = Arc::new(Mutex::new(initial_notify_config));
             let shared_notify_seq = Arc::new(Mutex::new(0u64));
+            let shared_recent_notifications: Arc<Mutex<Vec<RecentNotificationItem>>> =
+                Arc::new(Mutex::new(Vec::new()));
             let shared_settings = Arc::new(Mutex::new(initial_settings.clone()));
 
             let mut initial_prayer_config = PrayerConfig::default();
@@ -3065,6 +3286,7 @@ pub fn run() {
                 pomodoro: Arc::clone(&pomodoro),
                 notify_config: Arc::clone(&shared_notify_config),
                 notify_seq: Arc::clone(&shared_notify_seq),
+                recent_notifications: Arc::clone(&shared_recent_notifications),
                 settings: Arc::clone(&shared_settings),
                 settings_path,
                 plugins_dir,
@@ -3365,6 +3587,7 @@ pub fn run() {
             let fs_storage = Arc::clone(&storage);
             let fs_clip_secret = Arc::clone(&clipboard_secret);
             let fs_clip_paused = Arc::clone(&clipboard_capture_paused);
+            let fs_clip_images_dir = data_dir.join("clipboard-images");
             tauri::async_runtime::spawn(async move {
                 let mut last_fullscreen = false;
                 let mut last_caps = is_caps_lock_on();
@@ -3515,45 +3738,84 @@ pub fn run() {
                         let capture_paused = fs_clip_paused.load(Ordering::Relaxed);
                         if !capture_paused {
                             let raw = read_clipboard_text().unwrap_or_default();
-                            let snap = classify_and_mask_clipboard(&raw);
-                            if snap.sensitive
-                                && snap.has_content
-                                && let Ok(mut guard) = fs_clip_secret.lock()
-                            {
-                                match *guard {
-                                    Some((ref prev_secret, _, _)) if prev_secret == &raw => {}
-                                    _ => {
-                                        *guard = Some((
-                                            raw.clone(),
-                                            Instant::now(),
-                                            Utc::now().to_rfc3339(),
-                                        ));
+                            if !raw.trim().is_empty() {
+                                let snap = classify_and_mask_clipboard(&raw);
+                                if snap.sensitive
+                                    && snap.has_content
+                                    && let Ok(mut guard) = fs_clip_secret.lock()
+                                {
+                                    match *guard {
+                                        Some((ref prev_secret, _, _)) if prev_secret == &raw => {}
+                                        _ => {
+                                            *guard = Some((
+                                                raw.clone(),
+                                                Instant::now(),
+                                                Utc::now().to_rfc3339(),
+                                            ));
+                                        }
                                     }
                                 }
-                            }
-                            if snap.raw_hash != last_clip_hash {
-                                last_clip_hash = snap.raw_hash.clone();
-                                let _ = fs_window.emit("lumen://clipboard-updated", &snap);
-                                if snap.has_content
-                                    && !snap.sensitive
-                                    && raw.len() <= CLIPBOARD_MAX_CONTENT_BYTES
-                                {
-                                    let kind = classify_clipboard_kind(&raw, false);
-                                    let preview = clipboard_preview_text(&raw, 96);
+                                if snap.raw_hash != last_clip_hash {
+                                    last_clip_hash = snap.raw_hash.clone();
+                                    let _ = fs_window.emit("lumen://clipboard-updated", &snap);
+                                    if snap.has_content
+                                        && !snap.sensitive
+                                        && raw.len() <= CLIPBOARD_MAX_CONTENT_BYTES
+                                    {
+                                        let kind = classify_clipboard_kind(&raw, false);
+                                        let preview = clipboard_preview_text(&raw, 96);
+                                        let _ = fs_storage.record_clipboard_entry(
+                                            &raw,
+                                            &preview,
+                                            kind,
+                                            &snap.raw_hash,
+                                            CLIPBOARD_MAX_UNPINNED,
+                                        );
+                                    }
+                                    if let Ok(list) = assemble_clipboard_history_list(
+                                        &fs_storage,
+                                        &fs_clip_secret,
+                                    ) {
+                                        let _ = fs_window
+                                            .emit("lumen://clipboard-history-updated", &list);
+                                    }
+                                }
+                            } else if let Some(img) = read_clipboard_image() {
+                                if img.raw_hash != last_clip_hash {
+                                    last_clip_hash = img.raw_hash.clone();
+                                    let _ = std::fs::create_dir_all(&fs_clip_images_dir);
+                                    let img_path =
+                                        fs_clip_images_dir.join(format!("{}.png", img.raw_hash));
+                                    if !img_path.exists() {
+                                        let _ = std::fs::write(&img_path, &img.png_bytes);
+                                    }
+                                    let content = format!("lumen-img-file:{}", img_path.display());
                                     let _ = fs_storage.record_clipboard_entry(
-                                        &raw,
-                                        &preview,
-                                        kind,
-                                        &snap.raw_hash,
+                                        &content,
+                                        &img.thumb_data_url,
+                                        "image",
+                                        &img.raw_hash,
                                         CLIPBOARD_MAX_UNPINNED,
                                     );
+                                    let snap = ClipboardChipSnapshot {
+                                        display_text: format!("Image {}x{}", img.width, img.height),
+                                        sensitive: false,
+                                        raw_hash: img.raw_hash.clone(),
+                                        has_content: true,
+                                    };
+                                    let _ = fs_window.emit("lumen://clipboard-updated", &snap);
+                                    if let Ok(list) = assemble_clipboard_history_list(
+                                        &fs_storage,
+                                        &fs_clip_secret,
+                                    ) {
+                                        let _ = fs_window
+                                            .emit("lumen://clipboard-history-updated", &list);
+                                    }
                                 }
-                                if let Ok(list) =
-                                    assemble_clipboard_history_list(&fs_storage, &fs_clip_secret)
-                                {
-                                    let _ =
-                                        fs_window.emit("lumen://clipboard-history-updated", &list);
-                                }
+                            } else if !last_clip_hash.is_empty() {
+                                last_clip_hash.clear();
+                                let empty_snap = classify_and_mask_clipboard("");
+                                let _ = fs_window.emit("lumen://clipboard-updated", &empty_snap);
                             }
                         }
                         let expired_secret = if let Ok(mut guard) = fs_clip_secret.lock() {
@@ -3697,6 +3959,7 @@ pub fn run() {
             let storage_ref = Arc::clone(&storage);
             let notify_cfg_ref = Arc::clone(&shared_notify_config);
             let notify_seq_ref = Arc::clone(&shared_notify_seq);
+            let recent_notify_ref = Arc::clone(&shared_recent_notifications);
             let settings_ref = Arc::clone(&shared_settings);
             let bg_fs_flag = Arc::clone(&is_fullscreen);
             let bg_silent_flag = Arc::clone(&silent_mode);
@@ -3867,16 +4130,30 @@ pub fn run() {
                                             *seq
                                         })
                                         .unwrap_or(1);
-                                    if let Some(popup) = filter_captured_notification(
-                                        next_id, &item, &cfg, is_fs, quiet,
+                                    if let Some(feed_item) = filter_captured_notification(
+                                        next_id, &item, &cfg, false, false,
                                     ) {
-                                        let _ =
-                                            media_window.emit("lumen://notification-popup", &popup);
-                                        if !silent {
-                                            let ctx =
-                                                build_sound_ctx(&settings, &pom_ref, is_fs, false);
-                                            let _ =
-                                                try_play_ui_sound(UiSoundName::MailArrival, &ctx);
+                                        if let Some(recent_list) = record_recent_notification(
+                                            &recent_notify_ref,
+                                            &feed_item,
+                                        ) {
+                                            let _ = media_window.emit(
+                                                "lumen://recent-notifications-updated",
+                                                &recent_list,
+                                            );
+                                        }
+                                        if !is_fs && !quiet {
+                                            let _ = media_window
+                                                .emit("lumen://notification-popup", &feed_item);
+                                            if !silent {
+                                                let ctx = build_sound_ctx(
+                                                    &settings, &pom_ref, is_fs, false,
+                                                );
+                                                let _ = try_play_ui_sound(
+                                                    UiSoundName::MailArrival,
+                                                    &ctx,
+                                                );
+                                            }
                                         }
                                     }
                                 }
@@ -4043,6 +4320,7 @@ pub fn run() {
             monitors_list,
             settings_get,
             settings_update,
+            settings_patch,
             open_settings_window,
             close_settings_window,
             system_get_mic_muted,
@@ -4108,7 +4386,14 @@ pub fn run() {
             calendar_hub_focus_get_state,
             calendar_hub_focus_respond_prayer,
             calendar_hub_focus_dismiss_free_log,
-            calendar_hub_focus_log_free_task
+            calendar_hub_focus_log_free_task,
+            notifications_recent_list,
+            notifications_recent_clear,
+            notifications_activate_app,
+            system_list_installed_apps,
+            system_pick_app_executable,
+            system_launch_app,
+            system_app_icon
         ])
         .build(tauri::generate_context!())
         .expect("error while building Lumen")

@@ -1,3 +1,4 @@
+import { motion } from "motion/react";
 import { PinIcon, SettingsIcon } from "../design/icons";
 import { BASE_GEOMETRY, COLOR_TOKENS } from "../design/tokens";
 import { getMessages, type AppLanguage } from "../i18n";
@@ -93,18 +94,34 @@ export function SystemShelfPage({
     >
       {glowEnabled && !reduceTransparency && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div
-            className="absolute -bottom-16 -left-14 h-[200px] w-[230px] rounded-full opacity-80 blur-3xl"
+          <motion.div
+            animate={
+              reduceMotion
+                ? undefined
+                : { scale: [1, 1.09, 1], opacity: [0.72, 0.94, 0.72], x: [0, 8, 0] }
+            }
+            transition={{ duration: 7.5, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute -bottom-16 -left-14 h-[200px] w-[230px] rounded-full blur-3xl"
             style={{ backgroundColor: COLOR_TOKENS.sysGlowPurple }}
           />
-          <div
-            className="absolute -top-12 left-1/2 h-[120px] w-[260px] -translate-x-1/2 rounded-full opacity-85 blur-3xl"
+          <motion.div
+            animate={
+              reduceMotion ? undefined : { scale: [1, 1.07, 1], opacity: [0.72, 0.94, 0.72] }
+            }
+            transition={{ duration: 6.5, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute -top-12 left-1/2 h-[120px] w-[260px] -translate-x-1/2 rounded-full blur-3xl"
             style={{
               backgroundColor: highLoad ? COLOR_TOKENS.sysGlowWarn : COLOR_TOKENS.sysGlowCyan,
             }}
           />
-          <div
-            className="absolute -right-12 -bottom-14 h-[190px] w-[220px] rounded-full opacity-85 blur-3xl"
+          <motion.div
+            animate={
+              reduceMotion
+                ? undefined
+                : { scale: [1.05, 0.96, 1.05], opacity: [0.74, 0.94, 0.74], x: [0, -8, 0] }
+            }
+            transition={{ duration: 8.5, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute -right-12 -bottom-14 h-[190px] w-[220px] rounded-full blur-3xl"
             style={{ backgroundColor: COLOR_TOKENS.sysGlowGreen }}
           />
         </div>

@@ -160,6 +160,7 @@ export interface PrayerSchedule {
 export interface QuickTogglesState {
   wifi: boolean | null;
   bluetooth: boolean | null;
+  airplane?: boolean;
   focus: boolean;
   micMuted: boolean;
   micInUse: boolean;
@@ -600,6 +601,21 @@ export async function settingsUpdate(
   });
 }
 
+export async function settingsPatch(
+  patch: Partial<LumenSettings>,
+): Promise<SettingsUpdateResult | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  const normalized: Record<string, unknown> = { ...patch };
+  if (patch.scale !== undefined) {
+    normalized.scale = String(patch.scale);
+  }
+  return invoke<SettingsUpdateResult>("settings_patch", {
+    patch: normalized,
+  });
+}
+
 export async function monitorsList(): Promise<MonitorInfo[]> {
   if (!isTauriRuntime()) {
     return [];
@@ -693,6 +709,7 @@ export async function systemQuickTogglesState(): Promise<QuickTogglesState> {
     return {
       wifi: true,
       bluetooth: true,
+      airplane: false,
       focus: false,
       micMuted: false,
       micInUse: false,
@@ -1769,4 +1786,70 @@ export async function subscribeSettingsNavigate(
   return listen<string>("lumen://settings-navigate", (event) => {
     onNavigate(event.payload);
   });
+}
+
+export interface RecentNotificationItem {
+  id: number;
+  appName: string;
+  title: string;
+  body: string;
+  appIconDataUrl?: string | null;
+  sourceAppId?: string | null;
+  receivedAt: string;
+}
+
+export interface InstalledAppEntry {
+  name: string;
+  target: string;
+  iconDataUrl?: string | null;
+}
+
+export async function notificationsRecentList(): Promise<RecentNotificationItem[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<RecentNotificationItem[]>("notifications_recent_list");
+}
+
+export async function notificationsRecentClear(): Promise<RecentNotificationItem[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<RecentNotificationItem[]>("notifications_recent_clear");
+}
+
+export async function subscribeRecentNotificationsUpdated(
+  onUpdate: (items: RecentNotificationItem[]) => void,
+): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return listen<RecentNotificationItem[]>("lumen://recent-notifications-updated", (event) => {
+    onUpdate(event.payload);
+  });
+}
+
+export async function notificationsActivateApp(
+  sourceAppId: string | null | undefined,
+  appName: string,
+): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("notifications_activate_app", {
+    sourceAppId: sourceAppId ?? null,
+    appName,
+  });
+}
+
+export async function systemListInstalledApps(): Promise<InstalledAppEntry[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<InstalledAppEntry[]>("system_list_installed_apps");
+}
+
+export async function systemPickAppExecutable(): Promise<InstalledAppEntry | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<InstalledAppEntry | null>("system_pick_app_executable");
+}
+
+export async function systemLaunchApp(target: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("system_launch_app", { target });
+}
+
+export async function systemAppIcon(target: string): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<string | null>("system_app_icon", { target });
 }

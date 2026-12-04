@@ -6,6 +6,8 @@ import {
   calendarHubDeleteAllData,
   calendarHubOpenExternalUrl,
   closeSettingsWindow,
+  type InstalledAppEntry,
+  isTauriRuntime,
   type LoadedPlugin,
   type MonitorInfo,
   monitorsList,
@@ -20,10 +22,14 @@ import {
   privacyDeleteAllData,
   privacyExportLogs,
   settingsGet,
-  settingsUpdate,
+  settingsPatch,
   subscribeSettingsNavigate,
+  subscribeSettingsUpdated,
+  systemAppIcon,
   systemIsLaptop,
+  systemListInstalledApps,
   systemOpenNotificationSettings,
+  systemPickAppExecutable,
 } from "../lib/ipc";
 import {
   ALL_HOME_SHORTCUTS,
@@ -90,6 +96,11 @@ export function SettingsWindow({
 }: SettingsWindowProps) {
   const [section, setSection] = useState<SettingsSection>(resolveInitialSection);
   const [settings, setSettings] = useState<LumenSettings>(initialSettings ?? DEFAULT_SETTINGS);
+  const [syncedInitial, setSyncedInitial] = useState<LumenSettings | undefined>(initialSettings);
+  if (initialSettings && initialSettings !== syncedInitial) {
+    setSyncedInitial(initialSettings);
+    setSettings(initialSettings);
+  }
   const [monitors, setMonitors] = useState<MonitorInfo[]>([]);
   const [notifyCfg, setNotifyCfg] = useState<NotificationPrivacyConfig>({
     enabled: initialSettings?.notificationsEnabled ?? false,
@@ -105,6 +116,9 @@ export function SettingsWindow({
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [warningBanner, setWarningBanner] = useState<string | null>(null);
   const [discoveredPlugins, setDiscoveredPlugins] = useState<LoadedPlugin[]>([]);
+  const [installedApps, setInstalledApps] = useState<InstalledAppEntry[]>([]);
+  const [appsLoading, setAppsLoading] = useState(false);
+  const [appQuery, setAppQuery] = useState("");
 
   const msg = getMessages(settings.language);
   const isBn = settings.language === "bn";
@@ -113,7 +127,7 @@ export function SettingsWindow({
     document.documentElement.style.background = "#000000";
     document.body.style.background = "#000000";
 
-    if (!initialSettings) {
+    if (!initialSettings || isTauriRuntime()) {
       void settingsGet().then((loaded) => {
         if (loaded) {
           setSettings(loaded);
@@ -125,6 +139,7 @@ export function SettingsWindow({
     void pluginsList().then(setDiscoveredPlugins);
 
     let unlistenNav: (() => void) | undefined;
+    let unlistenSettings: (() => void) | undefined;
     void subscribeSettingsNavigate((sec) => {
       if (VALID_SECTIONS.includes(sec as SettingsSection)) {
         setSection(sec as SettingsSection);
@@ -132,10 +147,18 @@ export function SettingsWindow({
     }).then((fn) => {
       unlistenNav = fn;
     });
+    void subscribeSettingsUpdated((next) => {
+      setSettings(next);
+    }).then((fn) => {
+      unlistenSettings = fn;
+    });
     return () => {
       unlistenNav?.();
+      unlistenSettings?.();
     };
-  }, [initialSettings]);
+    // Mount-only initialization; initialSettings sync is handled by the effect above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const effectivePlugins =
     pluginCards.length > 0
@@ -148,14 +171,22 @@ export function SettingsWindow({
         }));
 
   const commit = async (next: LumenSettings) => {
-    setSettings(next);
-    onSettingsCommitted?.(next);
-    const res = await settingsUpdate(next);
-    if (res) {
-      setSettings(res.settings);
-      onSettingsCommitted?.(res.settings);
-      const warns = [res.hotkey_warning, res.autostart_warning].filter(Boolean);
-      setWarningBanner(warns.length > 0 ? warns.join(" · ") : null);
+    const patch: Partial<LumenSettings> = {};
+    for (const key of Object.keys(next) as (keyof LumenSettings)[]) {
+      if (!Object.is(settings[key], next[key])) {
+        (patch as Record<string, unknown>)[key] = next[key];
+      }
+    }
+    setSettings((cur) => ({ ...cur, ...patch }));
+    onSettingsCommitted?.({ ...settings, ...patch });
+    if (Object.keys(patch).length > 0) {
+      const res = await settingsPatch(patch);
+      if (res) {
+        setSettings(res.settings);
+        onSettingsCommitted?.(res.settings);
+        const warns = [res.hotkey_warning, res.autostart_warning].filter(Boolean);
+        setWarningBanner(warns.length > 0 ? warns.join(" · ") : null);
+      }
     }
     setStatusBanner(msg.settings.saved);
     const timer = setTimeout(() => setStatusBanner(null), 2500);
@@ -1367,6 +1398,172 @@ export function SettingsWindow({
                       );
                     })}
                   </div>
+
+                  <div className="mt-4 border-t border-white/10 pt-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-white">
+                          {isBn
+                            ? "কাস্টম অ্যাপ শর্টকাট (হোম → আরও)"
+                            : "Custom App Shortcuts (Home → More)"}
+                        </div>
+                        <div className="text-[11px] text-white/50">
+                          {isBn
+                            ? "পিসির যেকোনো অ্যাপ বা .exe যুক্ত করলে হোমের 'আরও' মেনু থেকে সরাসরি চালু করা যাবে"
+                            : "Pin any installed PC app or .exe to launch directly from the Home 'More' dropdown"}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="settings-browse-installed-apps-btn"
+                          onClick={() => {
+                            setAppsLoading(true);
+                            void systemListInstalledApps()
+                              .then((list) => setInstalledApps(list))
+                              .finally(() => setAppsLoading(false));
+                          }}
+                          className="cursor-pointer rounded-lg border-0 bg-[#0a84ff] px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90"
+                        >
+                          {appsLoading
+                            ? isBn
+                              ? "লোড হচ্ছে..."
+                              : "Scanning..."
+                            : isBn
+                              ? "পিসির অ্যাপ খুঁজুন"
+                              : "Browse Installed Apps"}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="settings-pick-exe-btn"
+                          onClick={() => {
+                            void systemPickAppExecutable().then((picked) => {
+                              if (!picked) return;
+                              const nextApps = [
+                                ...(settings.customApps ?? []).filter(
+                                  (a) => a.target !== picked.target,
+                                ),
+                                {
+                                  id: `app-${Date.now()}`,
+                                  name: picked.name,
+                                  target: picked.target,
+                                  iconDataUrl: picked.iconDataUrl ?? null,
+                                },
+                              ];
+                              commit({ ...settings, customApps: nextApps });
+                            });
+                          }}
+                          className="cursor-pointer rounded-lg border-0 bg-[#2c2c2e] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#3a3a3c]"
+                        >
+                          {isBn ? ".exe বাছাই করুন" : "Pick .exe"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {(settings.customApps ?? []).length > 0 && (
+                      <div className="mb-2.5 flex flex-wrap gap-1.5">
+                        {(settings.customApps ?? []).map((app) => (
+                          <span
+                            key={app.id}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] text-white"
+                          >
+                            {app.iconDataUrl && (
+                              <img
+                                src={app.iconDataUrl}
+                                alt=""
+                                className="h-3.5 w-3.5 shrink-0 rounded-[3px] object-contain"
+                              />
+                            )}
+                            <span>{app.name}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${app.name}`}
+                              onClick={() => {
+                                const nextApps = (settings.customApps ?? []).filter(
+                                  (a) => a.id !== app.id,
+                                );
+                                commit({ ...settings, customApps: nextApps });
+                              }}
+                              className="cursor-pointer border-0 bg-transparent p-0 text-white/60 hover:text-[#ff453a]"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {installedApps.length > 0 && (
+                      <div className="space-y-1.5 rounded-xl border border-[#2c2c2e]/70 bg-[#141416] p-2.5">
+                        <input
+                          type="text"
+                          value={appQuery}
+                          onChange={(e) => setAppQuery(e.target.value)}
+                          placeholder={isBn ? "অ্যাপের নাম লিখুন..." : "Search installed apps..."}
+                          className="w-full rounded-lg border border-white/10 bg-[#0b0b0d] px-2.5 py-1 text-xs text-white outline-none focus:border-[#0a84ff]"
+                        />
+                        <div className="max-h-[150px] space-y-1 overflow-y-auto pr-1">
+                          {installedApps
+                            .filter((a) =>
+                              a.name.toLowerCase().includes(appQuery.trim().toLowerCase()),
+                            )
+                            .slice(0, 40)
+                            .map((app) => {
+                              const alreadyAdded = (settings.customApps ?? []).some(
+                                (c) => c.target === app.target,
+                              );
+                              return (
+                                <div
+                                  key={app.target}
+                                  className="flex items-center justify-between rounded-lg px-2 py-1 text-xs hover:bg-white/[0.05]"
+                                >
+                                  <span className="truncate text-white/90">{app.name}</span>
+                                  <button
+                                    type="button"
+                                    disabled={alreadyAdded}
+                                    onClick={() => {
+                                      const newId = `app-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+                                      const nextApps = [
+                                        ...(settings.customApps ?? []),
+                                        {
+                                          id: newId,
+                                          name: app.name,
+                                          target: app.target,
+                                          iconDataUrl: app.iconDataUrl ?? null,
+                                        },
+                                      ];
+                                      commit({ ...settings, customApps: nextApps });
+                                      if (!app.iconDataUrl) {
+                                        void systemAppIcon(app.target).then((icon) => {
+                                          if (!icon) return;
+                                          commit({
+                                            ...settings,
+                                            customApps: nextApps.map((item) =>
+                                              item.id === newId
+                                                ? { ...item, iconDataUrl: icon }
+                                                : item,
+                                            ),
+                                          });
+                                        });
+                                      }
+                                    }}
+                                    className="cursor-pointer rounded bg-[#2c2c2e] px-2 py-0.5 text-[10.5px] font-medium text-white hover:bg-[#0a84ff] disabled:opacity-40"
+                                  >
+                                    {alreadyAdded
+                                      ? isBn
+                                        ? "যুক্ত আছে"
+                                        : "Added"
+                                      : isBn
+                                        ? "অ্যাড"
+                                        : "Add"}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
             })()}
@@ -1392,11 +1589,15 @@ export function SettingsWindow({
                               ? isBn
                                 ? "ক্যালেন্ডার হাব"
                                 : "Calendar Hub"
-                              : pageId === "system_shelf"
+                              : pageId === "notifications_feed"
                                 ? isBn
-                                  ? "সিস্টেম ও শেলফ"
-                                  : "System & Shelf"
-                                : pageId}
+                                  ? "সাম্প্রতিক নোটিফিকেশন"
+                                  : "Recent Notifications"
+                                : pageId === "system_shelf"
+                                  ? isBn
+                                    ? "সিস্টেম ও শেলফ"
+                                    : "System & Shelf"
+                                  : pageId}
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5">

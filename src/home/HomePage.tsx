@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { HomeShortcutId } from "../settings";
+import type { CustomAppShortcut, HomeShortcutId } from "../settings";
 import type {
   CalendarEvent,
   ClipboardChipSnapshot,
@@ -51,6 +51,7 @@ export interface HomePageProps {
   devPulse: DevPulseSnapshot | null;
   toggles: TogglesState;
   homeShortcuts?: HomeShortcutId[];
+  customApps?: CustomAppShortcut[];
   batteryPct: number | null;
   isCharging: boolean;
   language: "en" | "bn";
@@ -87,6 +88,7 @@ export interface HomePageProps {
   onToggleBluetooth?: () => Promise<boolean> | void;
   onOpenAirplane?: () => Promise<void> | void;
   onOpenHotspot?: () => Promise<void> | void;
+  onLaunchCustomApp?: (target: string) => Promise<void> | void;
   onIncrementTasbih: () => void;
   onResetTasbih: () => void;
   onSelectPrayerCity?: (cityId: string) => void;
@@ -163,6 +165,7 @@ export function HomePage(props: HomePageProps) {
         banglaDigits={props.banglaDigits}
         toggles={props.toggles}
         shortcuts={props.homeShortcuts}
+        customApps={props.customApps}
         reduceMotion={props.reduceMotion}
         onLaunchScreenshot={props.onLaunchScreenshot}
         onLaunchScreenRecord={props.onLaunchScreenRecord}
@@ -175,6 +178,7 @@ export function HomePage(props: HomePageProps) {
         onToggleBluetooth={props.onToggleBluetooth}
         onOpenAirplane={props.onOpenAirplane}
         onOpenHotspot={props.onOpenHotspot}
+        onLaunchCustomApp={props.onLaunchCustomApp}
         onOpenSettings={props.onOpenSettings}
         onToggleShape={props.onToggleShape}
       />

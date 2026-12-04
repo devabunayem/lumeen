@@ -27,6 +27,24 @@ pub struct ClipboardChipSnapshot {
     pub has_content: bool,
 }
 
+#[derive(Debug, Clone)]
+pub struct ClipboardImageCapture {
+    pub raw_hash: String,
+    pub width: u32,
+    pub height: u32,
+    pub png_bytes: Vec<u8>,
+    pub thumb_data_url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledAppEntry {
+    pub name: String,
+    pub target: String,
+    #[serde(default)]
+    pub icon_data_url: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenMeteoWeather {
@@ -387,6 +405,7 @@ pub const fn compute_pill_screen_rect(
 
 #[cfg(windows)]
 mod win32 {
+    use crate::{ClipboardImageCapture, InstalledAppEntry};
     use std::sync::mpsc;
     use std::sync::{Arc, Mutex, OnceLock};
 
@@ -812,6 +831,11 @@ mod win32 {
         val != "deny"
     }
 
+    /// Launches the built-in Windows Camera application (`microsoft.windows.camera:`).
+    pub fn launch_camera_app() -> Result<(), String> {
+        open_shell_target("microsoft.windows.camera:")
+    }
+
     /// Opens the official Windows Camera privacy settings page (`ms-settings:privacy-webcam`).
     pub fn open_camera_privacy_settings() -> Result<(), String> {
         open_shell_target("ms-settings:privacy-webcam")
@@ -907,6 +931,481 @@ mod win32 {
         let _ = unsafe { RegCloseKey(root) };
         if set_status != ERROR_SUCCESS {
             return Err(format!("RegSetValueExW failed: {:?}", set_status));
+        }
+        Ok(())
+    }
+
+    const WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED: u64 = 0x0D83_063E_A3BF_1C75;
+
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn NtQueryWnfStateData(
+            state_name: *const u64,
+            type_id: *const core::ffi::c_void,
+            explicit_scope: *const core::ffi::c_void,
+            change_stamp: *mut u32,
+            buffer: *mut u8,
+            buffer_size: *mut u32,
+        ) -> i32;
+
+        fn NtUpdateWnfStateData(
+            state_name: *const u64,
+            buffer: *const u8,
+            length: u32,
+            type_id: *const core::ffi::c_void,
+            explicit_scope: *const core::ffi::c_void,
+            matching_change_stamp: u32,
+            check_stamp: u8,
+        ) -> i32;
+    }
+
+    fn find_cloudstore_dnd_key_path() -> Option<String> {
+        use windows::Win32::System::Registry::{KEY_READ, RegEnumKeyExW};
+
+        let parent_path = "Software\\Microsoft\\Windows\\CurrentVersion\\CloudStore\\Store\\DefaultAccount\\Current";
+        let parent_h = HSTRING::from(parent_path);
+        let mut parent = HKEY::default();
+        if unsafe {
+            RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                PCWSTR(parent_h.as_ptr()),
+                Some(0),
+                KEY_READ,
+                &mut parent,
+            )
+        } != ERROR_SUCCESS
+        {
+            return None;
+        }
+
+        let mut idx = 0u32;
+        let mut found = None;
+        loop {
+            let mut name_buf = [0u16; 260];
+            let mut name_len = name_buf.len() as u32;
+            let res = unsafe {
+                RegEnumKeyExW(
+                    parent,
+                    idx,
+                    Some(windows::core::PWSTR(name_buf.as_mut_ptr())),
+                    &mut name_len,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+            };
+            if res != ERROR_SUCCESS {
+                break;
+            }
+            let child = String::from_utf16_lossy(&name_buf[..name_len as usize]);
+            if child.ends_with("$windows.data.donotdisturb.quiethourssettings") {
+                found = Some(format!(
+                    "{parent_path}\\{child}\\windows.data.donotdisturb.quiethourssettings"
+                ));
+                break;
+            }
+            idx += 1;
+        }
+        let _ = unsafe { RegCloseKey(parent) };
+        found
+    }
+
+    fn utf16le_bytes(s: &str) -> Vec<u8> {
+        s.encode_utf16().flat_map(u16::to_le_bytes).collect()
+    }
+
+    fn read_cloudstore_dnd_state() -> Option<bool> {
+        use windows::Win32::System::Registry::{KEY_READ, REG_BINARY, REG_VALUE_TYPE};
+
+        let key_path = find_cloudstore_dnd_key_path()?;
+        let subkey = HSTRING::from(key_path);
+        let val_name = HSTRING::from("Data");
+        let mut root = HKEY::default();
+        if unsafe {
+            RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                PCWSTR(subkey.as_ptr()),
+                Some(0),
+                KEY_READ,
+                &mut root,
+            )
+        } != ERROR_SUCCESS
+        {
+            return None;
+        }
+        let mut buf = vec![0u8; 512];
+        let mut byte_len = buf.len() as u32;
+        let mut kind = REG_VALUE_TYPE::default();
+        let ok = unsafe {
+            RegQueryValueExW(
+                root,
+                PCWSTR(val_name.as_ptr()),
+                None,
+                Some(&mut kind),
+                Some(buf.as_mut_ptr()),
+                Some(&mut byte_len),
+            ) == ERROR_SUCCESS
+                && kind == REG_BINARY
+        };
+        let _ = unsafe { RegCloseKey(root) };
+        if !ok || byte_len == 0 {
+            return None;
+        }
+        buf.truncate(byte_len as usize);
+        let prio = utf16le_bytes("Microsoft.QuietHoursProfile.PriorityOnly");
+        let alarms = utf16le_bytes("Microsoft.QuietHoursProfile.AlarmsOnly");
+        let unres = utf16le_bytes("Microsoft.QuietHoursProfile.Unrestricted");
+        if buf.windows(prio.len()).any(|w| w == prio.as_slice())
+            || buf.windows(alarms.len()).any(|w| w == alarms.as_slice())
+        {
+            return Some(true);
+        }
+        if buf.windows(unres.len()).any(|w| w == unres.as_slice()) {
+            return Some(false);
+        }
+        None
+    }
+
+    fn write_cloudstore_dnd_state(enabled: bool) {
+        use windows::Win32::System::Registry::{
+            KEY_READ, KEY_SET_VALUE, REG_BINARY, REG_VALUE_TYPE, RegSetValueExW,
+        };
+
+        let Some(key_path) = find_cloudstore_dnd_key_path() else {
+            return;
+        };
+        let subkey = HSTRING::from(key_path);
+        let val_name = HSTRING::from("Data");
+        let mut root = HKEY::default();
+        if unsafe {
+            RegOpenKeyExW(
+                HKEY_CURRENT_USER,
+                PCWSTR(subkey.as_ptr()),
+                Some(0),
+                KEY_READ | KEY_SET_VALUE,
+                &mut root,
+            )
+        } != ERROR_SUCCESS
+        {
+            return;
+        }
+        let mut buf = vec![0u8; 512];
+        let mut byte_len = buf.len() as u32;
+        let mut kind = REG_VALUE_TYPE::default();
+        let ok = unsafe {
+            RegQueryValueExW(
+                root,
+                PCWSTR(val_name.as_ptr()),
+                None,
+                Some(&mut kind),
+                Some(buf.as_mut_ptr()),
+                Some(&mut byte_len),
+            ) == ERROR_SUCCESS
+                && kind == REG_BINARY
+        };
+        if ok && byte_len >= 20 {
+            buf.truncate(byte_len as usize);
+            let prio = utf16le_bytes("Microsoft.QuietHoursProfile.PriorityOnly");
+            let unres = utf16le_bytes("Microsoft.QuietHoursProfile.Unrestricted");
+            let (from, to) = if enabled {
+                (unres.as_slice(), prio.as_slice())
+            } else {
+                (prio.as_slice(), unres.as_slice())
+            };
+            if let Some(pos) = buf.windows(from.len()).position(|w| w == from) {
+                // CloudStore stores UTF-16LE char count right before the string (0x28 = 40, 0x2A = 42).
+                if pos > 0 && buf[pos - 1] == (from.len() / 2) as u8 {
+                    buf[pos - 1] = (to.len() / 2) as u8;
+                }
+                buf.splice(pos..pos + from.len(), to.iter().copied());
+                // Increment 32-bit CloudStore timestamp revision at offset 10 so Shell picks it up.
+                let rev = u32::from_le_bytes([buf[10], buf[11], buf[12], buf[13]]).wrapping_add(1);
+                buf[10..14].copy_from_slice(&rev.to_le_bytes());
+                let _ = unsafe {
+                    RegSetValueExW(
+                        root,
+                        PCWSTR(val_name.as_ptr()),
+                        Some(0),
+                        REG_BINARY,
+                        Some(&buf),
+                    )
+                };
+            }
+        }
+        let _ = unsafe { RegCloseKey(root) };
+    }
+
+    /// Queries the live Windows 10/11 Do Not Disturb (Quiet Hours) profile via WNF
+    /// (`WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED != 0`), falling back to CloudStore & `ToastEnabled`.
+    #[must_use]
+    pub fn is_windows_dnd_enabled() -> bool {
+        let state_id = WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED;
+        let mut buf = [0u8; 4];
+        let mut size = 4u32;
+        let mut stamp = 0u32;
+        // SAFETY: Read-only NT WNF query into a fixed 4-byte stack buffer.
+        let status = unsafe {
+            NtQueryWnfStateData(
+                &raw const state_id,
+                core::ptr::null(),
+                core::ptr::null(),
+                &raw mut stamp,
+                buf.as_mut_ptr(),
+                &raw mut size,
+            )
+        };
+        if status >= 0 && size >= 4 {
+            return u32::from_le_bytes(buf) != 0;
+        }
+        if let Some(cs) = read_cloudstore_dnd_state() {
+            return cs;
+        }
+        !is_windows_toast_notifications_enabled()
+    }
+
+    fn send_win_chord(vk: u16) {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY,
+            VK_LWIN,
+        };
+        let inputs = [
+            INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VK_LWIN,
+                        ..Default::default()
+                    },
+                },
+            },
+            INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VIRTUAL_KEY(vk),
+                        ..Default::default()
+                    },
+                },
+            },
+            INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VIRTUAL_KEY(vk),
+                        dwFlags: KEYEVENTF_KEYUP,
+                        ..Default::default()
+                    },
+                },
+            },
+            INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VK_LWIN,
+                        dwFlags: KEYEVENTF_KEYUP,
+                        ..Default::default()
+                    },
+                },
+            },
+        ];
+        unsafe {
+            let _ = SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+        }
+    }
+
+    fn send_escape_key() {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VK_ESCAPE,
+        };
+        let inputs = [
+            INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VK_ESCAPE,
+                        ..Default::default()
+                    },
+                },
+            },
+            INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: VK_ESCAPE,
+                        dwFlags: KEYEVENTF_KEYUP,
+                        ..Default::default()
+                    },
+                },
+            },
+        ];
+        unsafe {
+            let _ = SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+        }
+    }
+
+    fn toggle_shell_control_via_uia(
+        chord_vk: u16,
+        match_names: &'static [&'static str],
+        desired_state: Option<bool>,
+    ) -> Option<bool> {
+        use windows::Win32::System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+            CoUninitialize,
+        };
+        use windows::Win32::System::Variant::VARIANT;
+        use windows::Win32::UI::Accessibility::{
+            CUIAutomation, IUIAutomation, IUIAutomationInvokePattern, IUIAutomationTogglePattern,
+            ToggleState_On, TreeScope_Children, TreeScope_Descendants, UIA_ButtonControlTypeId,
+            UIA_ClassNamePropertyId, UIA_ControlTypePropertyId, UIA_InvokePatternId,
+            UIA_TogglePatternId,
+        };
+        use windows::core::BSTR;
+
+        std::thread::Builder::new()
+            .name("lumen-uia-toggle".into())
+            .spawn(move || unsafe {
+                let hr_co = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+                let should_uninit = hr_co.is_ok();
+                let uia_res: windows::core::Result<IUIAutomation> =
+                    CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER);
+                let mut toggled_to: Option<bool> = None;
+                if let Ok(uia) = uia_res {
+                    send_win_chord(chord_vk);
+                    let cond_var = VARIANT::from(UIA_ButtonControlTypeId.0);
+                    let shell_class_var = VARIANT::from(BSTR::from("Windows.UI.Core.CoreWindow"));
+                    if let (Ok(btn_cond), Ok(shell_cond)) = (
+                        uia.CreatePropertyCondition(UIA_ControlTypePropertyId, &cond_var),
+                        uia.CreatePropertyCondition(UIA_ClassNamePropertyId, &shell_class_var),
+                    ) {
+                        for _attempt in 0..16 {
+                            std::thread::sleep(std::time::Duration::from_millis(30));
+                            let Ok(root) = uia.GetRootElement() else {
+                                continue;
+                            };
+                            let Ok(shell_wins) = root.FindAll(TreeScope_Children, &shell_cond)
+                            else {
+                                continue;
+                            };
+                            let win_count = shell_wins.Length().unwrap_or(0);
+                            let mut found = false;
+                            'win_loop: for w_idx in 0..win_count {
+                                let Ok(shell_win) = shell_wins.GetElement(w_idx) else {
+                                    continue;
+                                };
+                                let Ok(arr) = shell_win.FindAll(TreeScope_Descendants, &btn_cond)
+                                else {
+                                    continue;
+                                };
+                                let len = arr.Length().unwrap_or(0);
+                                for i in 0..len {
+                                    let Ok(el) = arr.GetElement(i) else {
+                                        continue;
+                                    };
+                                    let name = el
+                                        .CurrentName()
+                                        .map(|b| b.to_string().to_lowercase())
+                                        .unwrap_or_default();
+                                    let auto_id = el
+                                        .CurrentAutomationId()
+                                        .map(|b| b.to_string().to_lowercase())
+                                        .unwrap_or_default();
+                                    let is_match = match_names.iter().any(|needle| {
+                                        let n = needle.to_lowercase();
+                                        name.contains(&n) || auto_id.contains(&n)
+                                    });
+                                    if !is_match {
+                                        continue;
+                                    }
+                                    found = true;
+                                    if let Ok(toggle_pat) = el
+                                        .GetCurrentPatternAs::<IUIAutomationTogglePattern>(
+                                            UIA_TogglePatternId,
+                                        )
+                                    {
+                                        let cur_on = toggle_pat
+                                            .CurrentToggleState()
+                                            .is_ok_and(|s| s == ToggleState_On);
+                                        if desired_state.is_none_or(|want| want != cur_on)
+                                            && toggle_pat.Toggle().is_ok()
+                                        {
+                                            toggled_to = Some(!cur_on);
+                                        } else if let Some(want) = desired_state {
+                                            toggled_to = Some(want);
+                                        }
+                                        break 'win_loop;
+                                    }
+                                    if let Ok(invoke_pat) = el
+                                        .GetCurrentPatternAs::<IUIAutomationInvokePattern>(
+                                            UIA_InvokePatternId,
+                                        )
+                                        && invoke_pat.Invoke().is_ok()
+                                    {
+                                        toggled_to = desired_state.or(Some(true));
+                                        break 'win_loop;
+                                    }
+                                }
+                            }
+                            if found {
+                                break;
+                            }
+                        }
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                    send_escape_key();
+                }
+                if should_uninit {
+                    CoUninitialize();
+                }
+                toggled_to
+            })
+            .ok()?
+            .join()
+            .ok()
+            .flatten()
+    }
+
+    /// Toggles Windows 10/11 Do Not Disturb (`Priority Only` = `1` / `Off` = `0`) immediately via
+    /// Windows 11 Notification Center UIA (so the taskbar DND icon flips reliably) + CloudStore + WNF.
+    pub fn set_windows_dnd_enabled(enabled: bool) -> Result<(), String> {
+        let _ = set_windows_toast_notifications_enabled(true);
+        if is_windows_dnd_enabled() == enabled {
+            return Ok(());
+        }
+        // 0x4E = 'N' (Win+N opens Windows 11 Notification Center with Do Not Disturb toggle)
+        let uia_ok = toggle_shell_control_via_uia(
+            0x4E,
+            &[
+                "do not disturb",
+                "donotdisturb",
+                "quiet hours",
+                "quiethours",
+            ],
+            Some(enabled),
+        )
+        .is_some();
+        if uia_ok {
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            return Ok(());
+        }
+        write_cloudstore_dnd_state(enabled);
+        let state_id = WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED;
+        let profile: u32 = u32::from(enabled);
+        let bytes = profile.to_le_bytes();
+        // SAFETY: Fallback update for the current user session's Quiet Hours profile WNF state.
+        let status = unsafe {
+            NtUpdateWnfStateData(
+                &raw const state_id,
+                bytes.as_ptr(),
+                4,
+                core::ptr::null(),
+                core::ptr::null(),
+                0,
+                0,
+            )
+        };
+        if status < 0 {
+            return Err(format!("NtUpdateWnfStateData failed: 0x{status:08X}"));
         }
         Ok(())
     }
@@ -1252,6 +1751,333 @@ mod win32 {
         copy_unicode_to_clipboard(text)
     }
 
+    fn base64_encode_bytes(bytes: &[u8]) -> String {
+        const TABLE: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+        for chunk in bytes.chunks(3) {
+            let b0 = u32::from(chunk[0]);
+            let b1 = if chunk.len() > 1 {
+                u32::from(chunk[1])
+            } else {
+                0
+            };
+            let b2 = if chunk.len() > 2 {
+                u32::from(chunk[2])
+            } else {
+                0
+            };
+            let n = (b0 << 16) | (b1 << 8) | b2;
+            out.push(TABLE[((n >> 18) & 63) as usize] as char);
+            out.push(TABLE[((n >> 12) & 63) as usize] as char);
+            out.push(if chunk.len() > 1 {
+                TABLE[((n >> 6) & 63) as usize] as char
+            } else {
+                '='
+            });
+            out.push(if chunk.len() > 2 {
+                TABLE[(n & 63) as usize] as char
+            } else {
+                '='
+            });
+        }
+        out
+    }
+
+    fn encode_bgra_to_png_bytes(w: u32, h: u32, bgra: &[u8]) -> Result<Vec<u8>, String> {
+        use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapEncoder, BitmapPixelFormat};
+        use windows::Storage::Streams::{DataReader, InMemoryRandomAccessStream};
+
+        let stream =
+            InMemoryRandomAccessStream::new().map_err(|e| format!("create stream failed: {e}"))?;
+        let encoder = BitmapEncoder::CreateAsync(
+            BitmapEncoder::PngEncoderId().map_err(|e| e.to_string())?,
+            &stream,
+        )
+        .map_err(|e| format!("BitmapEncoder::CreateAsync failed: {e}"))?
+        .join()
+        .map_err(|e| format!("BitmapEncoder join failed: {e}"))?;
+        encoder
+            .SetPixelData(
+                BitmapPixelFormat::Bgra8,
+                BitmapAlphaMode::Premultiplied,
+                w,
+                h,
+                96.0,
+                96.0,
+                bgra,
+            )
+            .map_err(|e| format!("SetPixelData failed: {e}"))?;
+        encoder
+            .FlushAsync()
+            .map_err(|e| format!("FlushAsync failed: {e}"))?
+            .join()
+            .map_err(|e| format!("FlushAsync join failed: {e}"))?;
+
+        let size = stream.Size().map_err(|e| e.to_string())? as usize;
+        let _ = stream.Seek(0);
+        let reader = DataReader::CreateDataReader(&stream).map_err(|e| e.to_string())?;
+        reader
+            .LoadAsync(size as u32)
+            .map_err(|e| e.to_string())?
+            .join()
+            .map_err(|e| e.to_string())?;
+        let mut png_bytes = vec![0u8; size];
+        reader
+            .ReadBytes(&mut png_bytes)
+            .map_err(|e| e.to_string())?;
+        Ok(png_bytes)
+    }
+
+    fn downscale_bgra_nearest(w: u32, h: u32, bgra: &[u8], max_w: u32) -> (u32, u32, Vec<u8>) {
+        if w <= max_w || w == 0 || h == 0 {
+            return (w, h, bgra.to_vec());
+        }
+        let tw = max_w;
+        let th = ((u64::from(h) * u64::from(tw)) / u64::from(w)).max(1) as u32;
+        let mut out = vec![0u8; (tw as usize) * (th as usize) * 4];
+        for ty in 0..th {
+            let sy =
+                ((u64::from(ty) * u64::from(h)) / u64::from(th)).min(u64::from(h - 1)) as usize;
+            for tx in 0..tw {
+                let sx =
+                    ((u64::from(tx) * u64::from(w)) / u64::from(tw)).min(u64::from(w - 1)) as usize;
+                let src_idx = (sy * (w as usize) + sx) * 4;
+                let dst_idx = ((ty as usize) * (tw as usize) + (tx as usize)) * 4;
+                out[dst_idx..dst_idx + 4].copy_from_slice(&bgra[src_idx..src_idx + 4]);
+            }
+        }
+        (tw, th, out)
+    }
+
+    #[must_use]
+    pub fn read_clipboard_image() -> Option<ClipboardImageCapture> {
+        use windows::Win32::Graphics::Gdi::BITMAPINFOHEADER;
+        use windows::Win32::System::DataExchange::{
+            CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
+        };
+        use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+
+        const CF_DIB: u32 = 8;
+        let dib_bytes: Vec<u8> = unsafe {
+            if IsClipboardFormatAvailable(CF_DIB).is_err() || OpenClipboard(None).is_err() {
+                return None;
+            }
+            let result = (|| {
+                let handle = GetClipboardData(CF_DIB).ok()?;
+                let hmem = windows::Win32::Foundation::HGLOBAL(handle.0);
+                let byte_len = GlobalSize(hmem);
+                if byte_len < core::mem::size_of::<BITMAPINFOHEADER>()
+                    || byte_len > 64 * 1024 * 1024
+                {
+                    return None;
+                }
+                let ptr = GlobalLock(hmem);
+                if ptr.is_null() {
+                    return None;
+                }
+                let slice = core::slice::from_raw_parts(ptr.cast::<u8>(), byte_len);
+                let owned = slice.to_vec();
+                let _ = GlobalUnlock(hmem);
+                Some(owned)
+            })();
+            let _ = CloseClipboard();
+            result
+        }?;
+
+        let hdr_size = core::mem::size_of::<BITMAPINFOHEADER>();
+        if dib_bytes.len() < hdr_size {
+            return None;
+        }
+        let mut hdr = BITMAPINFOHEADER::default();
+        // SAFETY: Copy unaligned BITMAPINFOHEADER bytes cleanly.
+        unsafe {
+            core::ptr::copy_nonoverlapping(
+                dib_bytes.as_ptr(),
+                core::ptr::addr_of_mut!(hdr).cast::<u8>(),
+                hdr_size,
+            );
+        }
+        let w = hdr.biWidth;
+        let h_signed = hdr.biHeight;
+        let top_down = h_signed < 0;
+        let h = h_signed.unsigned_abs();
+        if w <= 0 || w > 8192 || h == 0 || h > 8192 {
+            return None;
+        }
+        let w = w as u32;
+        let bpp = hdr.biBitCount;
+        if bpp != 32 && bpp != 24 {
+            return None;
+        }
+        let extra_masks = if hdr.biCompression == 3 && hdr.biSize as usize == hdr_size {
+            12usize
+        } else {
+            0usize
+        };
+        let pixel_offset = (hdr.biSize as usize)
+            .saturating_add(extra_masks)
+            .saturating_add((hdr.biClrUsed as usize) * 4);
+        if pixel_offset >= dib_bytes.len() {
+            return None;
+        }
+        let stride = (((w as usize) * (bpp as usize)).div_ceil(32)) * 4;
+        let needed = pixel_offset.saturating_add(stride.saturating_mul(h as usize));
+        if dib_bytes.len() < needed {
+            return None;
+        }
+
+        let mut bgra = vec![0u8; (w as usize) * (h as usize) * 4];
+        for row in 0..(h as usize) {
+            let src_row = if top_down {
+                row
+            } else {
+                (h as usize) - 1 - row
+            };
+            let row_start = pixel_offset + src_row * stride;
+            let dst_start = row * (w as usize) * 4;
+            if bpp == 32 {
+                let src = &dib_bytes[row_start..row_start + (w as usize) * 4];
+                bgra[dst_start..dst_start + (w as usize) * 4].copy_from_slice(src);
+                for px in bgra[dst_start..dst_start + (w as usize) * 4]
+                    .as_chunks_mut::<4>()
+                    .0
+                {
+                    if px[3] == 0 {
+                        px[3] = 255;
+                    }
+                }
+            } else {
+                for x in 0..(w as usize) {
+                    let s = row_start + x * 3;
+                    let d = dst_start + x * 4;
+                    bgra[d] = dib_bytes[s];
+                    bgra[d + 1] = dib_bytes[s + 1];
+                    bgra[d + 2] = dib_bytes[s + 2];
+                    bgra[d + 3] = 255;
+                }
+            }
+        }
+
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in w.to_le_bytes().into_iter().chain(h.to_le_bytes()) {
+            hash ^= u64::from(b);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+        let step = (bgra.len() / 2048).max(1);
+        for &b in bgra.iter().step_by(step) {
+            hash ^= u64::from(b);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+        let raw_hash = format!("img-{w}x{h}-{hash:016x}");
+
+        let png_bytes = encode_bgra_to_png_bytes(w, h, &bgra).ok()?;
+        let (tw, th, thumb_bgra) = downscale_bgra_nearest(w, h, &bgra, 140);
+        let thumb_png = encode_bgra_to_png_bytes(tw, th, &thumb_bgra).ok()?;
+        let thumb_data_url = format!("data:image/png;base64,{}", base64_encode_bytes(&thumb_png));
+
+        Some(ClipboardImageCapture {
+            raw_hash,
+            width: w,
+            height: h,
+            png_bytes,
+            thumb_data_url,
+        })
+    }
+
+    pub fn write_clipboard_png_bytes(png_bytes: &[u8]) -> Result<(), String> {
+        use windows::Graphics::Imaging::{
+            BitmapAlphaMode, BitmapDecoder, BitmapPixelFormat, BitmapTransform,
+            ColorManagementMode, ExifOrientationMode,
+        };
+        use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::Graphics::Gdi::{BI_RGB, BITMAPINFOHEADER};
+        use windows::Win32::System::DataExchange::{
+            CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+        };
+        use windows::Win32::System::Memory::{
+            GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock,
+        };
+
+        let stream = InMemoryRandomAccessStream::new().map_err(|e| format!("stream error: {e}"))?;
+        let writer = DataWriter::CreateDataWriter(&stream).map_err(|e| e.to_string())?;
+        writer.WriteBytes(png_bytes).map_err(|e| e.to_string())?;
+        writer
+            .StoreAsync()
+            .map_err(|e| e.to_string())?
+            .join()
+            .map_err(|e| e.to_string())?;
+        let _ = writer.DetachStream();
+        let _ = stream.Seek(0);
+
+        let decoder = BitmapDecoder::CreateAsync(&stream)
+            .map_err(|e| format!("BitmapDecoder failed: {e}"))?
+            .join()
+            .map_err(|e| format!("BitmapDecoder join failed: {e}"))?;
+        let w = decoder.PixelWidth().map_err(|e| e.to_string())?;
+        let h = decoder.PixelHeight().map_err(|e| e.to_string())?;
+        let provider = decoder
+            .GetPixelDataTransformedAsync(
+                BitmapPixelFormat::Bgra8,
+                BitmapAlphaMode::Premultiplied,
+                &BitmapTransform::new().map_err(|e| e.to_string())?,
+                ExifOrientationMode::RespectExifOrientation,
+                ColorManagementMode::DoNotColorManage,
+            )
+            .map_err(|e| e.to_string())?
+            .join()
+            .map_err(|e| e.to_string())?;
+        let pixels = provider
+            .DetachPixelData()
+            .map_err(|e| format!("DetachPixelData failed: {e}"))?;
+
+        let hdr_size = core::mem::size_of::<BITMAPINFOHEADER>();
+        let total_len = hdr_size + pixels.len();
+        let hdr = BITMAPINFOHEADER {
+            biSize: hdr_size as u32,
+            biWidth: w as i32,
+            biHeight: -(h as i32),
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
+            biSizeImage: pixels.len() as u32,
+            ..Default::default()
+        };
+
+        const CF_DIB: u32 = 8;
+        unsafe {
+            OpenClipboard(None).map_err(|e| format!("OpenClipboard failed: {e}"))?;
+            let _ = EmptyClipboard();
+            let Ok(hmem) = GlobalAlloc(GMEM_MOVEABLE, total_len) else {
+                let _ = CloseClipboard();
+                return Err("GlobalAlloc failed".into());
+            };
+            let ptr = GlobalLock(hmem);
+            if ptr.is_null() {
+                let _ = CloseClipboard();
+                return Err("GlobalLock failed".into());
+            }
+            core::ptr::copy_nonoverlapping(
+                core::ptr::addr_of!(hdr).cast::<u8>(),
+                ptr.cast::<u8>(),
+                hdr_size,
+            );
+            core::ptr::copy_nonoverlapping(
+                pixels.as_ptr(),
+                ptr.cast::<u8>().add(hdr_size),
+                pixels.len(),
+            );
+            let _ = GlobalUnlock(hmem);
+            if SetClipboardData(CF_DIB, Some(HANDLE(hmem.0))).is_err() {
+                let _ = CloseClipboard();
+                return Err("SetClipboardData(CF_DIB) failed".into());
+            }
+            let _ = CloseClipboard();
+        }
+        Ok(())
+    }
+
     #[must_use]
     pub fn read_clipboard_text() -> Option<String> {
         use windows::Win32::System::DataExchange::{
@@ -1312,6 +2138,7 @@ mod win32 {
     pub fn quick_radios_status() -> (Option<bool>, Option<bool>) {
         use windows::Devices::Radios::{Radio, RadioKind, RadioState};
 
+        let _ = Radio::RequestAccessAsync().and_then(|op| op.join());
         let Ok(op) = Radio::GetRadiosAsync() else {
             return (None, None);
         };
@@ -1324,20 +2151,61 @@ mod win32 {
             let Ok(kind) = radio.Kind() else {
                 continue;
             };
-            let is_on = radio.State().ok().map(|s| s == RadioState::On);
+            let Some(is_on) = radio.State().ok().map(|s| s == RadioState::On) else {
+                continue;
+            };
             if kind == RadioKind::WiFi {
-                wifi = is_on;
+                wifi = Some(wifi.unwrap_or(false) || is_on);
             } else if kind == RadioKind::Bluetooth {
-                bt = is_on;
+                bt = Some(bt.unwrap_or(false) || is_on);
             }
         }
         (wifi, bt)
     }
 
+    /// Reads whether Windows Airplane Mode (`SystemRadioState`) is currently active.
+    #[must_use]
+    pub fn is_airplane_mode_on() -> bool {
+        use windows::Win32::System::Registry::{
+            HKEY_LOCAL_MACHINE, KEY_READ, REG_DWORD, REG_VALUE_TYPE,
+        };
+        let subkey =
+            HSTRING::from("SYSTEM\\CurrentControlSet\\Control\\RadioManagement\\SystemRadioState");
+        let mut root = HKEY::default();
+        let status = unsafe {
+            RegOpenKeyExW(
+                HKEY_LOCAL_MACHINE,
+                PCWSTR(subkey.as_ptr()),
+                Some(0),
+                KEY_READ,
+                &mut root,
+            )
+        };
+        if status != ERROR_SUCCESS {
+            return false;
+        }
+        let mut value: u32 = 0;
+        let mut size: u32 = std::mem::size_of::<u32>() as u32;
+        let mut kind = REG_VALUE_TYPE::default();
+        let ok = unsafe {
+            RegQueryValueExW(
+                root,
+                PCWSTR::null(),
+                None,
+                Some(&mut kind),
+                Some((&mut value as *mut u32).cast()),
+                Some(&mut size),
+            ) == ERROR_SUCCESS
+                && kind == REG_DWORD
+        };
+        let _ = unsafe { RegCloseKey(root) };
+        ok && value != 0
+    }
+
     pub fn toggle_radio_kind(wifi: bool) -> Result<bool, String> {
         use windows::Devices::Radios::{Radio, RadioAccessStatus, RadioKind, RadioState};
 
-        let _ = Radio::RequestAccessAsync()
+        let access = Radio::RequestAccessAsync()
             .map_err(|e| format!("radio access request failed: {e}"))?
             .join()
             .map_err(|e| format!("radio access join failed: {e}"))?;
@@ -1350,26 +2218,46 @@ mod win32 {
         } else {
             RadioKind::Bluetooth
         };
+        let mut any_found = false;
+        let mut desired_next: Option<bool> = None;
+        let mut winrt_denied = access != RadioAccessStatus::Allowed;
         for radio in radios {
             if radio.Kind().ok() == Some(target_kind) {
+                any_found = true;
                 let current = radio.State().unwrap_or(RadioState::Off);
-                let next = if current == RadioState::On {
-                    RadioState::Off
-                } else {
+                let next_on = desired_next.unwrap_or(current != RadioState::On);
+                desired_next = Some(next_on);
+                let next = if next_on {
                     RadioState::On
+                } else {
+                    RadioState::Off
                 };
-                let status = radio
-                    .SetStateAsync(next)
-                    .map_err(|e| format!("set radio state failed: {e}"))?
-                    .join()
-                    .map_err(|e| format!("set radio state join failed: {e}"))?;
-                if status != RadioAccessStatus::Allowed {
-                    return Err("radio control denied by Windows".into());
+                if let Ok(op) = radio.SetStateAsync(next)
+                    && let Ok(status) = op.join()
+                    && status == RadioAccessStatus::Allowed
+                {
+                    continue;
                 }
-                return Ok(next == RadioState::On);
+                winrt_denied = true;
             }
         }
-        Err("requested radio adapter not found".into())
+        if any_found && !winrt_denied {
+            return Ok(desired_next.unwrap_or(false));
+        }
+        // Fallback for unpackaged Win32 apps when Windows blocks Radio::SetStateAsync:
+        // toggle via Windows Quick Settings (Win+A) UI Automation.
+        let needles: &[&str] = if wifi {
+            &["wi-fi", "wifi"]
+        } else {
+            &["bluetooth"]
+        };
+        if let Some(new_state) = toggle_shell_control_via_uia(0x41, needles, desired_next) {
+            return Ok(new_state);
+        }
+        if !any_found {
+            return Err("requested radio adapter not found".into());
+        }
+        Err("radio control denied by Windows".into())
     }
 
     static KEEP_AWAKE_TX: std::sync::OnceLock<std::sync::mpsc::Sender<bool>> =
@@ -1555,54 +2443,11 @@ mod win32 {
 
     /// Captures the primary screen, writes a PNG file to `output_path`, and copies its path.
     pub fn capture_screen_to_png(output_path: &std::path::Path) -> Result<String, String> {
-        use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapEncoder, BitmapPixelFormat};
-        use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
-
         let (w, h, pixels) = capture_primary_bgra()?;
         if let Some(parent) = output_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-
-        let stream =
-            InMemoryRandomAccessStream::new().map_err(|e| format!("create stream failed: {e}"))?;
-        let encoder = BitmapEncoder::CreateAsync(
-            BitmapEncoder::PngEncoderId().map_err(|e| e.to_string())?,
-            &stream,
-        )
-        .map_err(|e| format!("BitmapEncoder::CreateAsync failed: {e}"))?
-        .join()
-        .map_err(|e| format!("BitmapEncoder join failed: {e}"))?;
-        encoder
-            .SetPixelData(
-                BitmapPixelFormat::Bgra8,
-                BitmapAlphaMode::Ignore,
-                w as u32,
-                h as u32,
-                96.0,
-                96.0,
-                &pixels,
-            )
-            .map_err(|e| format!("SetPixelData failed: {e}"))?;
-        encoder
-            .FlushAsync()
-            .map_err(|e| format!("FlushAsync failed: {e}"))?
-            .join()
-            .map_err(|e| format!("FlushAsync join failed: {e}"))?;
-
-        let size = stream.Size().map_err(|e| e.to_string())? as usize;
-        let _ = stream.Seek(0);
-        let reader = windows::Storage::Streams::DataReader::CreateDataReader(&stream)
-            .map_err(|e| e.to_string())?;
-        reader
-            .LoadAsync(size as u32)
-            .map_err(|e| e.to_string())?
-            .join()
-            .map_err(|e| e.to_string())?;
-        let mut png_bytes = vec![0u8; size];
-        reader
-            .ReadBytes(&mut png_bytes)
-            .map_err(|e| e.to_string())?;
-        drop(DataWriter::new());
+        let png_bytes = encode_bgra_to_png_bytes(w as u32, h as u32, &pixels)?;
         std::fs::write(output_path, &png_bytes).map_err(|e| format!("write png failed: {e}"))?;
         Ok(output_path.to_string_lossy().to_string())
     }
@@ -2226,6 +3071,302 @@ mod win32 {
             .join()
             .map_err(|_| "file picker thread panicked".to_string())?
     }
+
+    pub fn list_installed_windows_apps() -> Result<Vec<InstalledAppEntry>, String> {
+        use std::os::windows::process::CommandExt;
+
+        let out = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Get-StartApps | Where-Object { $_.Name -and $_.AppID } | Sort-Object Name | ConvertTo-Json -Compress",
+            ])
+            .creation_flags(0x0800_0000)
+            .output()
+            .map_err(|e| format!("failed to list installed apps: {e}"))?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        }
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let parsed: serde_json::Value =
+            serde_json::from_str(stdout.trim()).unwrap_or(serde_json::Value::Array(Vec::new()));
+        let arr = match parsed {
+            serde_json::Value::Array(items) => items,
+            obj @ serde_json::Value::Object(_) => vec![obj],
+            _ => Vec::new(),
+        };
+        let mut seen = std::collections::HashSet::new();
+        let mut apps = Vec::new();
+        for item in arr {
+            let Some(name) = item.get("Name").and_then(|v| v.as_str()).map(str::trim) else {
+                continue;
+            };
+            let Some(app_id) = item.get("AppID").and_then(|v| v.as_str()).map(str::trim) else {
+                continue;
+            };
+            if name.is_empty() || app_id.is_empty() || !seen.insert(app_id.to_string()) {
+                continue;
+            }
+            apps.push(InstalledAppEntry {
+                name: name.to_string(),
+                target: format!("shell:AppsFolder\\{app_id}"),
+                icon_data_url: None,
+            });
+        }
+        Ok(apps)
+    }
+
+    fn extract_app_icon_on_sta(target: &str) -> Option<String> {
+        use windows::Win32::Foundation::SIZE;
+        use windows::Win32::Graphics::Gdi::{
+            BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS,
+            DeleteDC, DeleteObject, GetDIBits, GetObjectW, HGDIOBJ,
+        };
+        use windows::Win32::System::Com::{
+            COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize,
+        };
+        use windows::Win32::UI::Shell::{
+            IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_BIGGERSIZEOK,
+            SIIGBF_ICONONLY,
+        };
+        use windows::core::HSTRING;
+
+        let trimmed = target.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        let parsing_str = if std::path::Path::new(trimmed).exists() || trimmed.contains(':') {
+            trimmed.to_string()
+        } else {
+            format!("shell:AppsFolder\\{trimmed}")
+        };
+        let parsing = HSTRING::from(parsing_str);
+
+        unsafe {
+            let hr_co = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let should_uninit = hr_co.is_ok();
+            let factory_res: windows::core::Result<IShellItemImageFactory> =
+                SHCreateItemFromParsingName(&parsing, None);
+            let result = match factory_res {
+                Ok(factory) => match factory.GetImage(
+                    SIZE { cx: 48, cy: 48 },
+                    SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK,
+                ) {
+                    Ok(hbmp) => {
+                        let mut bmp = BITMAP::default();
+                        let got = GetObjectW(
+                            HGDIOBJ(hbmp.0),
+                            std::mem::size_of::<BITMAP>() as i32,
+                            Some((&mut bmp as *mut BITMAP).cast()),
+                        );
+                        let png_opt = if got > 0
+                            && bmp.bmWidth > 0
+                            && bmp.bmWidth <= 512
+                            && bmp.bmHeight > 0
+                            && bmp.bmHeight <= 512
+                        {
+                            let w = bmp.bmWidth as u32;
+                            let h = bmp.bmHeight as u32;
+                            let mut bgra = vec![0u8; (w * h * 4) as usize];
+                            let mut bmi = BITMAPINFO {
+                                bmiHeader: BITMAPINFOHEADER {
+                                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                                    biWidth: bmp.bmWidth,
+                                    biHeight: -bmp.bmHeight,
+                                    biPlanes: 1,
+                                    biBitCount: 32,
+                                    biCompression: BI_RGB.0,
+                                    ..Default::default()
+                                },
+                                ..Default::default()
+                            };
+                            let hdc = CreateCompatibleDC(None);
+                            let lines = if !hdc.is_invalid() {
+                                let count = GetDIBits(
+                                    hdc,
+                                    hbmp,
+                                    0,
+                                    h,
+                                    Some(bgra.as_mut_ptr().cast()),
+                                    &mut bmi,
+                                    DIB_RGB_COLORS,
+                                );
+                                let _ = DeleteDC(hdc);
+                                count
+                            } else {
+                                0
+                            };
+                            if lines > 0 {
+                                encode_bgra_to_png_bytes(w, h, &bgra).ok()
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        };
+                        let _ = DeleteObject(HGDIOBJ(hbmp.0));
+                        png_opt.map(|png| {
+                            format!("data:image/png;base64,{}", base64_encode_bytes(&png))
+                        })
+                    }
+                    Err(_) => None,
+                },
+                Err(_) => None,
+            };
+            if should_uninit {
+                CoUninitialize();
+            }
+            result
+        }
+    }
+
+    pub fn extract_app_icon_data_url(target: &str) -> Option<String> {
+        let owned = target.trim().to_string();
+        if owned.is_empty() {
+            return None;
+        }
+        std::thread::Builder::new()
+            .name("lumen-app-icon".into())
+            .spawn(move || extract_app_icon_on_sta(&owned))
+            .ok()?
+            .join()
+            .ok()
+            .flatten()
+    }
+
+    pub fn pick_app_executable() -> Result<Option<InstalledAppEntry>, String> {
+        let picked = pick_shelf_files()?;
+        let Some(first) = picked.into_iter().next() else {
+            return Ok(None);
+        };
+        let name = std::path::Path::new(&first)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("App")
+            .to_string();
+        let icon_data_url = extract_app_icon_data_url(&first);
+        Ok(Some(InstalledAppEntry {
+            name,
+            target: first,
+            icon_data_url,
+        }))
+    }
+
+    pub fn launch_custom_app_target(target: &str) -> Result<(), String> {
+        let trimmed = target.trim();
+        if trimmed.is_empty() {
+            return Err("empty app target".into());
+        }
+        if std::path::Path::new(trimmed).exists() || trimmed.contains(':') {
+            return open_shell_target(trimmed);
+        }
+        open_shell_target(&format!("shell:AppsFolder\\{trimmed}"))
+    }
+
+    fn focus_running_window_matching(query: &str) -> bool {
+        use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
+        use windows::Win32::System::Threading::{
+            OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+            QueryFullProcessImageNameW,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{
+            EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, SW_RESTORE,
+            SetForegroundWindow, ShowWindow,
+        };
+        use windows::core::{BOOL, PWSTR};
+
+        let needle = query.trim().to_ascii_lowercase();
+        if needle.len() < 2 {
+            return false;
+        }
+        struct Search {
+            needle: String,
+            matched: Option<isize>,
+        }
+        unsafe extern "system" fn cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
+            let st = unsafe { &mut *(lparam.0 as *mut Search) };
+            if !unsafe { IsWindowVisible(hwnd).as_bool() } {
+                return BOOL(1);
+            }
+            let mut title_buf = [0u16; 256];
+            let tlen = unsafe { GetWindowTextW(hwnd, &mut title_buf) } as usize;
+            let title = String::from_utf16_lossy(&title_buf[..tlen]).to_ascii_lowercase();
+            let mut pid = 0u32;
+            unsafe {
+                GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            }
+            let mut exe_name = String::new();
+            if pid != 0
+                && let Ok(proc_h) =
+                    unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }
+            {
+                let mut path_buf = [0u16; 260];
+                let mut plen = path_buf.len() as u32;
+                if unsafe {
+                    QueryFullProcessImageNameW(
+                        proc_h,
+                        PROCESS_NAME_WIN32,
+                        PWSTR(path_buf.as_mut_ptr()),
+                        &mut plen,
+                    )
+                }
+                .is_ok()
+                {
+                    exe_name =
+                        String::from_utf16_lossy(&path_buf[..plen as usize]).to_ascii_lowercase();
+                }
+                let _ = unsafe { CloseHandle(proc_h) };
+            }
+            if title.contains(&st.needle) || exe_name.contains(&st.needle) {
+                st.matched = Some(hwnd.0 as isize);
+                return BOOL(0);
+            }
+            BOOL(1)
+        }
+        let mut search = Search {
+            needle,
+            matched: None,
+        };
+        let ptr = core::ptr::addr_of_mut!(search) as isize;
+        let _ = unsafe { EnumWindows(Some(cb), LPARAM(ptr)) };
+        if let Some(raw) = search.matched {
+            let hwnd = HWND(raw as *mut core::ffi::c_void);
+            unsafe {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+                let _ = SetForegroundWindow(hwnd);
+            }
+            return true;
+        }
+        false
+    }
+
+    /// Activates/focuses a running app window matching a clicked notification or launches its
+    /// Windows `AppsFolder` AUMID target.
+    pub fn activate_app_for_notification(
+        source_app_id: Option<&str>,
+        app_name: &str,
+    ) -> Result<(), String> {
+        if focus_running_window_matching(app_name) {
+            return Ok(());
+        }
+        if let Some(aumid) = source_app_id
+            && !aumid.trim().is_empty()
+            && launch_custom_app_target(aumid).is_ok()
+        {
+            return Ok(());
+        }
+        if let Ok(apps) = list_installed_windows_apps() {
+            let lower = app_name.trim().to_ascii_lowercase();
+            if let Some(found) = apps
+                .into_iter()
+                .find(|a| a.name.to_ascii_lowercase().contains(&lower))
+            {
+                return launch_custom_app_target(&found.target);
+            }
+        }
+        Err(format!("Could not activate {app_name}"))
+    }
 }
 
 #[cfg(not(windows))]
@@ -2329,6 +3470,10 @@ mod win32 {
         true
     }
 
+    pub fn launch_camera_app() -> Result<(), String> {
+        Ok(())
+    }
+
     pub fn open_camera_privacy_settings() -> Result<(), String> {
         Ok(())
     }
@@ -2347,6 +3492,15 @@ mod win32 {
     }
 
     pub fn set_windows_toast_notifications_enabled(_enabled: bool) -> Result<(), String> {
+        Ok(())
+    }
+
+    #[must_use]
+    pub const fn is_windows_dnd_enabled() -> bool {
+        false
+    }
+
+    pub fn set_windows_dnd_enabled(_enabled: bool) -> Result<(), String> {
         Ok(())
     }
 
@@ -2385,6 +3539,15 @@ mod win32 {
         None
     }
 
+    #[must_use]
+    pub const fn read_clipboard_image() -> Option<ClipboardImageCapture> {
+        None
+    }
+
+    pub fn write_clipboard_png_bytes(_png_bytes: &[u8]) -> Result<(), String> {
+        Ok(())
+    }
+
     pub const fn clear_clipboard_if_matching(_expected_text: &str) -> bool {
         false
     }
@@ -2392,6 +3555,10 @@ mod win32 {
     #[must_use]
     pub const fn quick_radios_status() -> (Option<bool>, Option<bool>) {
         (None, None)
+    }
+
+    pub const fn is_airplane_mode_on() -> bool {
+        false
     }
 
     pub fn toggle_radio_kind(_wifi: bool) -> Result<bool, String> {
@@ -2442,20 +3609,47 @@ mod win32 {
     pub fn pick_shelf_files() -> Result<Vec<String>, String> {
         Ok(Vec::new())
     }
+
+    pub fn list_installed_windows_apps() -> Result<Vec<InstalledAppEntry>, String> {
+        Ok(Vec::new())
+    }
+
+    pub fn pick_app_executable() -> Result<Option<InstalledAppEntry>, String> {
+        Ok(None)
+    }
+
+    pub fn extract_app_icon_data_url(_target: &str) -> Option<String> {
+        None
+    }
+
+    pub fn launch_custom_app_target(_target: &str) -> Result<(), String> {
+        Ok(())
+    }
+
+    pub fn activate_app_for_notification(
+        _source_app_id: Option<&str>,
+        _app_name: &str,
+    ) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 pub use win32::{
-    GlobalHotkeyManager, SystemTelemetrySampler, acquire_single_instance_mutex, battery_status,
-    capture_screen_to_png, clear_clipboard_if_matching, cursor_screen_pos,
+    GlobalHotkeyManager, SystemTelemetrySampler, acquire_single_instance_mutex,
+    activate_app_for_notification, battery_status, capture_screen_to_png,
+    clear_clipboard_if_matching, cursor_screen_pos, extract_app_icon_data_url,
     fetch_latest_github_release, fetch_open_meteo_weather, get_windows_location_opt_in,
-    is_autostart_enabled, is_camera_access_allowed, is_caps_lock_on, is_keep_awake,
-    is_laptop_device, is_other_app_fullscreen, is_screen_capture_active,
-    is_windows_toast_notifications_enabled, launch_screen_recording, launch_snipping_screenshot,
-    lock_workstation, ocr_screen_to_clipboard, open_camera_privacy_settings, open_shell_target,
-    open_windows_location_settings, open_windows_notification_settings, pick_shelf_files,
-    privacy_device_status, quick_radios_status, read_clipboard_text, set_autostart_enabled,
-    set_click_through, set_keep_awake, set_window_bounds_atomic, set_window_exclude_from_capture,
-    set_window_pill_region, set_windows_toast_notifications_enabled, toggle_radio_kind,
+    is_airplane_mode_on, is_autostart_enabled, is_camera_access_allowed, is_caps_lock_on,
+    is_keep_awake, is_laptop_device, is_other_app_fullscreen, is_screen_capture_active,
+    is_windows_dnd_enabled, is_windows_toast_notifications_enabled, launch_camera_app,
+    launch_custom_app_target, launch_screen_recording, launch_snipping_screenshot,
+    list_installed_windows_apps, lock_workstation, ocr_screen_to_clipboard,
+    open_camera_privacy_settings, open_shell_target, open_windows_location_settings,
+    open_windows_notification_settings, pick_app_executable, pick_shelf_files,
+    privacy_device_status, quick_radios_status, read_clipboard_image, read_clipboard_text,
+    set_autostart_enabled, set_click_through, set_keep_awake, set_window_bounds_atomic,
+    set_window_exclude_from_capture, set_window_pill_region, set_windows_dnd_enabled,
+    set_windows_toast_notifications_enabled, toggle_radio_kind, write_clipboard_png_bytes,
     write_clipboard_text,
 };
 

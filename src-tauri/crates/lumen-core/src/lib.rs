@@ -354,7 +354,17 @@ impl PomodoroController {
     }
 }
 
-const BUILTIN_PAGE_ORDER: [&str; 2] = ["calendar_hub", "system_shelf"];
+const BUILTIN_PAGE_ORDER: [&str; 3] = ["calendar_hub", "notifications_feed", "system_shelf"];
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomAppShortcut {
+    pub id: String,
+    pub name: String,
+    pub target: String,
+    #[serde(default)]
+    pub icon_data_url: Option<String>,
+}
 
 fn default_version() -> u32 {
     1
@@ -567,6 +577,8 @@ pub struct LumenSettings {
     pub coach_marks_done: bool,
     #[serde(default)]
     pub home_shortcuts: Vec<String>,
+    #[serde(default)]
+    pub custom_apps: Vec<CustomAppShortcut>,
 }
 
 pub const ALL_HOME_SHORTCUT_IDS: &[&str] = &[
@@ -681,6 +693,7 @@ impl Default for LumenSettings {
             last_seen_update_tag: None,
             coach_marks_done: false,
             home_shortcuts: Vec::new(),
+            custom_apps: Vec::new(),
         }
     }
 }
@@ -971,7 +984,10 @@ mod tests {
         assert_eq!(migrated.water_goal_ml, 10_000);
         assert_eq!(migrated.position_offset_x, -400);
         assert_eq!(migrated.scale, "auto");
-        assert_eq!(migrated.page_order, vec!["calendar_hub", "system_shelf"]);
+        assert_eq!(
+            migrated.page_order,
+            vec!["calendar_hub", "notifications_feed", "system_shelf"]
+        );
         assert_eq!(migrated.reminder_snooze_minutes, 3);
         assert_eq!(migrated.reminder_default_lead_minutes, 10);
 
@@ -979,7 +995,10 @@ mod tests {
             r#"{"waqtPrayerPauseMode":"auto_pause","pageOrder":["control","waqt","todo","water","pomodoro","shelf"],"hiddenPages":["control","water"]}"#,
         );
         assert_eq!(legacy_waqt.calendar_prayer_pause_mode, "auto_pause");
-        assert_eq!(legacy_waqt.page_order, vec!["calendar_hub", "system_shelf"]);
+        assert_eq!(
+            legacy_waqt.page_order,
+            vec!["calendar_hub", "notifications_feed", "system_shelf"]
+        );
         assert!(legacy_waqt.hidden_pages.is_empty());
 
         let fallback = LumenSettings::load_or_migrate("{invalid json");

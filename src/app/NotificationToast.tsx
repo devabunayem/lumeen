@@ -9,6 +9,7 @@ export interface NotificationToastProps {
   language?: "en" | "bn";
   expanded?: boolean;
   onToggleExpand?: (next: boolean) => void;
+  onActivate?: () => void;
   onDismiss: () => void;
 }
 
@@ -151,6 +152,7 @@ export function NotificationToast({
   language = "en",
   expanded = false,
   onToggleExpand,
+  onActivate,
   onDismiss,
 }: NotificationToastProps) {
   const prefersReducedMotion = useReducedMotion() ?? false;
@@ -175,6 +177,7 @@ export function NotificationToast({
       }}
       onClick={() => {
         if (!expanded) {
+          onActivate?.();
           onDismiss();
         }
       }}

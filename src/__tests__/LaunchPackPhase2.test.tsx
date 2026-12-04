@@ -261,19 +261,6 @@ describe("Launch Pack Phase 2 — Scenes P1-P7 & Empty/Error States", () => {
     useIslandStore.setState({ ...INITIAL_ISLAND_CONTEXT, state: "expanded" });
     render(<IslandShell onboardingDone cityConfirmed />);
 
-    const crashBanner = await screen.findByTestId("crash-recovery-banner");
-    expect(crashBanner).toHaveTextContent(/Lumen restarted · Data is safe/i);
-
-    fireEvent.click(screen.getByRole("button", { name: /^Report$/i }));
-    await waitFor(() => {
-      expect(invokeMock).toHaveBeenCalledWith("app_report_problem");
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /^Dismiss$/i }));
-    await waitFor(() => {
-      expect(invokeMock).toHaveBeenCalledWith("app_dismiss_crash_recovery");
-    });
-
     listeners.get("lumen://update-check-result")?.({
       payload: {
         available: true,

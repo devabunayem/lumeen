@@ -115,7 +115,7 @@ export function DayCell({
         whileTap={
           reduceMotion ? undefined : { scale: 0.96, transition: MOTION_PRESETS.pressFeedback }
         }
-        className={`relative flex w-[30px] cursor-pointer flex-col items-center justify-center rounded-lg border-0 bg-transparent p-0 transition-colors focus-visible:outline-none ${
+        className={`relative flex w-[30px] cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 transition-colors focus-visible:outline-none ${
           compactRow ? "h-[25px]" : "h-[28px]"
         } ${selected && cell.isToday ? "lumen-today-ring-pulse" : ""}`}
         style={{
@@ -143,7 +143,7 @@ export function DayCell({
 
         <span
           aria-hidden="true"
-          className="mt-[1.5px] flex h-[5px] items-center justify-center gap-[2.5px]"
+          className="pointer-events-none absolute inset-x-0 bottom-[1.5px] flex h-[5px] items-center justify-center gap-[2.5px]"
         >
           {showMarks && (
             <>

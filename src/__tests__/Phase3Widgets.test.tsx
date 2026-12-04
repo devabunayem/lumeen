@@ -209,7 +209,7 @@ describe("Phase 3 Core Widgets", () => {
       language: "bn",
     });
 
-    const { rerender } = render(
+    render(
       <DayArc
         geometry={geometry}
         schedule={baseSchedule}
@@ -232,11 +232,6 @@ describe("Phase 3 Core Widgets", () => {
 
     expect(screen.getByTestId("arc-passed-fajr")).toBeInTheDocument();
     expect(screen.getByTestId("arc-sun-glyph")).toBeInTheDocument();
-    expect(screen.getByTestId("tasbih-chip")).toHaveTextContent("33");
-
-    // Click Qibla chip -> shows Dhaka bearing 278° W
-    fireEvent.click(screen.getByTestId("home-qibla-btn"));
-    expect(screen.getByTestId("home-qibla-btn")).toHaveTextContent("278° W");
 
     // Click a prayer marker -> shows 5-prayer quick strip inline in Home
     fireEvent.click(screen.getByRole("button", { name: /আসর/ }));
@@ -249,34 +244,6 @@ describe("Phase 3 Core Widgets", () => {
       target: { value: "khulna" },
     });
     expect(onSelectCity).toHaveBeenCalledWith("khulna");
-
-    // Auto-tracked custom coordinates override city fallback for Qibla compass bearing
-    rerender(
-      <DayArc
-        geometry={geometry}
-        schedule={{
-          ...baseSchedule,
-          city_name: "London",
-          latitude: 51.5072,
-          longitude: -0.1276,
-        }}
-        cities={[]}
-        weather={null}
-        tasbih={{ count: 33, target: 33 }}
-        zoomMode="day"
-        language="en"
-        banglaDigits={false}
-        reduceMotion
-        isFirstOpenOfDay={false}
-        isVisible
-        onToggleZoom={vi.fn()}
-        onSelectCity={onSelectCity}
-        onOpenAgenda={vi.fn()}
-        onIncrementTasbih={vi.fn()}
-        onResetTasbih={vi.fn()}
-      />,
-    );
-    expect(screen.getByTestId("home-qibla-btn")).toHaveTextContent("119° SE");
   });
 
   it("holds MusicCard during Next/Prev SMTC transitions without flashing empty and tracks side-flip direction", () => {

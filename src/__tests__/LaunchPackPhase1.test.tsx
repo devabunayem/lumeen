@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, type LumenSettings } from "../settings";
 
@@ -193,5 +193,66 @@ describe("Launch Pack Phase 1 — Privacy Defaults & Settings P11", () => {
       expect(invokeMock).toHaveBeenCalled();
     });
     expect(invokeMock).not.toHaveBeenCalledWith("weather_get_current");
+  });
+
+  it("syncs updated initialSettings and patches only the changed setting key without resetting others", async () => {
+    const savedSettings: LumenSettings = {
+      ...DEFAULT_SETTINGS,
+      onboardingDone: true,
+      onboardingStep: 7,
+      hideFromScreenSharing: false,
+      startWithWindows: true,
+    };
+
+    invokeMock.mockImplementation(async (cmd: string, args?: Record<string, unknown>) => {
+      if (cmd === "monitors_list") return [];
+      if (cmd === "plugins_list") return [];
+      if (cmd === "settings_get") return savedSettings;
+      if (cmd === "notify_get_config") {
+        return {
+          enabled: false,
+          hide_previews: false,
+          quiet_during_fullscreen: true,
+          respect_focus_assist: true,
+          allow_list: [],
+          deny_list: [],
+          masked_keywords: ["OTP"],
+          suppress_native_toast: false,
+        };
+      }
+      if (cmd === "settings_patch") {
+        const patch = (args?.patch ?? {}) as Partial<LumenSettings>;
+        return {
+          settings: { ...savedSettings, ...patch },
+          hotkey_warning: null,
+          autostart_warning: null,
+        };
+      }
+      return null;
+    });
+
+    const onCommitted = vi.fn();
+    const { rerender } = render(
+      <SettingsWindow initialSettings={DEFAULT_SETTINGS} onSettingsCommitted={onCommitted} />,
+    );
+
+    rerender(<SettingsWindow initialSettings={savedSettings} onSettingsCommitted={onCommitted} />);
+
+    const startupRow = screen.getByText("Start with Windows").closest(".flex");
+    expect(startupRow).not.toBeNull();
+    const startupToggle = within(startupRow as HTMLElement).getByRole("switch");
+    fireEvent.click(startupToggle);
+
+    await waitFor(() => {
+      expect(invokeMock).toHaveBeenCalledWith("settings_patch", {
+        patch: { startWithWindows: false },
+      });
+    });
+
+    const lastCall = onCommitted.mock.calls[onCommitted.mock.calls.length - 1]?.[0] as
+      LumenSettings | undefined;
+    expect(lastCall?.hideFromScreenSharing).toBe(false);
+    expect(lastCall?.onboardingDone).toBe(true);
+    expect(lastCall?.startWithWindows).toBe(false);
   });
 });

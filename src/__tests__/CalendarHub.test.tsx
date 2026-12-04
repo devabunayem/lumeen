@@ -254,7 +254,7 @@ describe("Calendar Hub Phases 1–2 (Layout, Marks, Parser, Filtering, Week, Qui
     // Month <-> Week toggle renders 7-column strip
     fireEvent.click(screen.getByTestId("cal-view-week"));
     expect(screen.getByTestId("cal-week-strip")).toBeInTheDocument();
-  });
+  }, 15_000);
 
   it("renders all Phase 1 & 2 Calendar Hub states in /dev/states including 150% scale (960x468)", () => {
     render(<DevStatesPage />);

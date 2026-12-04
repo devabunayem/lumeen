@@ -8,7 +8,7 @@ import {
   isTauriRuntime,
   monitorAutoScaleFactor,
   settingsGet,
-  settingsUpdate,
+  settingsPatch,
   subscribeSettingsUpdated,
 } from "./lib/ipc";
 import { DEFAULT_SETTINGS, type LumenSettings, resolveSettingsScaleFactor } from "./settings";
@@ -66,6 +66,7 @@ function detectIsDevLumiRoute(): boolean {
 
 export function App() {
   const [settings, setSettings] = useState<LumenSettings>(DEFAULT_SETTINGS);
+  const [settingsLoaded, setSettingsLoaded] = useState(!isTauriRuntime());
   const [autoMonitorScale, setAutoMonitorScale] = useState<number | null>(null);
   const isSettingsWindow = detectIsSettingsWindow();
   const isDevStatesRoute = detectIsDevStatesRoute();
@@ -76,12 +77,18 @@ export function App() {
       return;
     }
     let unlisten: (() => void) | undefined;
-    void settingsGet().then((loaded) => loaded && setSettings(loaded));
+    void settingsGet().then((loaded) => {
+      if (loaded) {
+        setSettings(loaded);
+      }
+      setSettingsLoaded(true);
+    });
     if (isTauriRuntime()) {
       void monitorAutoScaleFactor().then((f) => setAutoMonitorScale(f));
     }
     void subscribeSettingsUpdated((next) => {
       setSettings(next);
+      setSettingsLoaded(true);
       if (isTauriRuntime()) {
         void monitorAutoScaleFactor().then((f) => setAutoMonitorScale(f));
       }
@@ -104,16 +111,15 @@ export function App() {
   if (isSettingsWindow) {
     return (
       <SettingsWindow
-        initialSettings={settings}
+        initialSettings={settingsLoaded ? settings : undefined}
         onSettingsCommitted={(next) => setSettings(next)}
       />
     );
   }
 
   const handleShapeChange = (nextShape: ShapeStyle) => {
-    const next = { ...settings, shapeStyle: nextShape };
-    setSettings(next);
-    void settingsUpdate(next);
+    setSettings((cur) => ({ ...cur, shapeStyle: nextShape }));
+    void settingsPatch({ shapeStyle: nextShape });
   };
 
   const scaleFactor =
@@ -174,14 +180,12 @@ export function App() {
       calendarMicrosoftClientId={settings.calendarMicrosoftClientId}
       calendarWritebackTasks={settings.calendarWritebackTasks}
       onUpdateCalendarSettings={(patch) => {
-        const next = { ...settings, ...patch };
-        setSettings(next);
-        void settingsUpdate(next);
+        setSettings((cur) => ({ ...cur, ...patch }));
+        void settingsPatch(patch);
       }}
       onUpdateSettings={(patch) => {
-        const next = { ...settings, ...patch };
-        setSettings(next);
-        void settingsUpdate(next);
+        setSettings((cur) => ({ ...cur, ...patch }));
+        void settingsPatch(patch);
       }}
       onShapeChange={handleShapeChange}
     />

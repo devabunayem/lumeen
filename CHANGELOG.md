@@ -6,13 +6,28 @@ All notable changes to **Lumen** are documented here following [Keep a Changelog
 
 ### Fixed
 
+- **Slim Notch Corner Spikes & Startup Crash Banner (`IslandShell`):** Hid the `16×16` concave notch ear SVGs during slim quiet mode (`84×12`) to eliminate protruding black corner spikes below the notch, and removed the noisy startup `"Lumen restarted · Data is safe"` banner overlay.
+- **Windows 11 Real Do Not Disturb (DND) & Bluetooth Sync (`lumen-windows`, `src-tauri`, `IslandShell`):** Updated `set_windows_dnd_enabled()` to toggle Windows 11 Notification Center DND directly via UI Automation (`IUIAutomation`, with properly spliced CloudStore UTF-16LE length + WNF fallback) so the Windows 11 taskbar DND icon flips in real time and syncs bidirectionally, and added a Windows 11 Quick Settings (`Win+A`) UIA fallback to `toggle_radio_kind()` when unpackaged Win32 radio control is denied.
+- **Background Notification Feed Capture During DND (`src-tauri`):** Recorded incoming notifications into `recent_notifications` (`notifications_feed`) even when DND / Silent Mode or fullscreen suppresses on-screen toast popups and sounds.
+- **Unified Top Settings Icon & Animated Side Gradients (`NotificationsPage`, `CalendarHubPage`, `SystemShelfPage`, `TogglesRow`):** Added the top-right Settings gear button and smooth animated dual-side ambient color gradients to `NotificationsPage` (plus smooth breathing animations to `CalendarHubPage` and `SystemShelfPage` ambient glows), and updated Home's `"More"` dropdown to a pitch-black (`#000000`) icon-only circular grid with real Windows app icons (`system_app_icon`).
+- **Calendar Hub Today Circle Alignment (`DayCell`):** Centered day button content and positioned dot marks cleanly at the bottom edge of each rounded square day cell so the Today amber circle sits evenly inside its cell.
 - **Onboarding State Protection (`src-tauri`):** Prevented `settings_update` from resetting `onboarding_done` or `coach_marks_done` back to `false` when a stale `SettingsWindow` payload is saved (explicit replay continues to use `onboarding_set_state`).
-- **Windows System DND / Toast Sync (`lumen-windows`, `src-tauri`):** Wired `system_toggle_silent_mode` to `set_windows_toast_notifications_enabled` (`HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications\ToastEnabled`) so toggling Silent Mode / DND in Lumen suppresses Windows system toast notifications as well.
+- **Windows System DND / Silent Mode Live Sync (`lumen-windows`, `src-tauri`, `IslandShell`):** Wired `system_toggle_silent_mode`, `system_quick_toggles_state`, startup initialization, and Focus Mode DND directly to Windows 10/11 Quiet Hours / Do Not Disturb via `WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED` (`NtQueryWnfStateData` / `NtUpdateWnfStateData`) while keeping `ToastEnabled = 1`, so toggling Silent Mode / DND in Lumen immediately shows or hides the Windows taskbar Do Not Disturb icon and syncs bidirectionally with Windows Settings.
 - **Notification Privacy Config Persistence (`src-tauri`, `lumen-storage`):** Persisted `NotificationPrivacyConfig` (`hide_previews`, `allow_list`, `deny_list`, `masked_keywords`, `suppress_native_toast`) in SQLite `kv_state` across restarts.
 - **Test Stability (`CalendarHub.test.tsx`, `HomePage.test.tsx`):** Increased timeout to `15_000` ms for full `/dev/states` matrix rendering tests in `jsdom`.
+- **Independent Partial Settings Patch (`src-tauri`, `SettingsWindow`, `App`):** Added `settings_patch` partial update command, synced `initialSettings` and live `lumen://settings-updated` inside `SettingsWindow`, and gated all backend side-effects strictly per changed field so toggling one setting never resets `hideFromScreenSharing`, `onboardingDone`, paused Pomodoro timers, or any unrelated setting.
+- **Live System Quick Toggles Auto-Sync (`lumen-windows`, `src-tauri`, `IslandShell`, `TogglesRow`):** Added `Radio::RequestAccessAsync` in `quick_radios_status()`, added `is_airplane_mode_on()`, synced `silent_mode` at startup & runtime from Windows `ToastEnabled` registry state, and re-synced Wi-Fi, Bluetooth, Airplane Mode, Focus, Mic, Camera, and Silent Mode on mount, expand, window focus, and `2.5s` expanded polling.
 
 ### Added
 
+- **Recent Notifications Page & Click-to-Activate Source App (`lumen-core`, `lumen-windows`, `src-tauri`, `NotificationsPage`, `NotificationToast`, `IslandShell`):**
+  - Added the **`notifications_feed`** (`NotificationsPage`, `640×312`) carousel page listing up to 40 recent Windows & browser notifications with app icons, timestamps, Clear All action, and click-to-activate (`notifications_activate_app` -> `activate_app_for_notification`) across both notification toast banners and the feed to focus or launch the originating app (`Discord`, `WhatsApp`, `Chrome`, etc.).
+- **Home "More" Shortcuts Dropdown & Custom App Shortcuts (`lumen-core`, `lumen-windows`, `TogglesRow`, `HomePage`, `SettingsWindow`):**
+  - Added a **"More"** (`আরও`) dropdown popover on Home's quick-toggle bar displaying remaining built-in system shortcuts plus user-configured **Custom App Shortcuts** (`custom_apps`), backed by `system_list_installed_apps`, `system_pick_app_executable`, and `system_launch_app` and a **Custom App Shortcuts** picker in Settings → Shortcuts.
+- **Clipboard Image / Screenshot History (`lumen-windows`, `src-tauri`, `ClipboardCard`):**
+  - Added `CF_DIB` clipboard image capture (`read_clipboard_image` / `write_clipboard_png_bytes`) saving PNG files under `%APPDATA%\Lumen\clipboard-images\` with base64 thumbnail previews in **System & Shelf → Clipboard** and 1-click re-copy back onto the Windows clipboard.
+- **To-do Delete Action & Midnight Completed Cleanup (`TodoCard`, `lumen-storage`):**
+  - Added a per-row delete (`×`) button on Calendar Hub To-do items and automatic midnight (`12:00 AM` local date rollover) cleanup of completed tasks from prior days inside `calendar_hub_snapshot`.
 - **Device-Aware Home Shortcuts & Settings Shortcuts Tab (`lumen-windows`, `lumen-core`, `TogglesRow`, `SettingsWindow`):**
   - Added `is_laptop_device()` (`GetSystemPowerStatus`) and `system_is_laptop`, `system_open_airplane_settings`, and `system_open_hotspot_settings` commands alongside live `system_toggle_wifi` / `system_toggle_bluetooth` controls.
   - Added `home_shortcuts` (`LumenSettings`) with automatic Desktop PC vs Laptop defaults (`DESKTOP_DEFAULT_SHORTCUTS` vs `LAPTOP_DEFAULT_SHORTCUTS`) and a dedicated **Shortcuts** tab in Settings supporting per-shortcut toggles, reordering, and PC/Laptop/Auto-Detect presets.
@@ -36,6 +51,7 @@ All notable changes to **Lumen** are documented here following [Keep a Changelog
 
 ### Changed & Removed
 
+- **Home DayArc Streamlined:** Removed the **Tasbih** and **Qibla** dome chips from Home (`DayArc`) while preserving prayer timings, Friday `Jumu'ah`, Ramadan markers, and next-prayer countdowns.
 - **Retired Legacy `Control`, `Water`, & `Shelf` Standalone Pages (Retained `WaterCard` on Home):**
   - Deleted `ControlPanelWidget`, `WaterWidget`, and `ShelfWidget` along with the standalone `"control"`, `"water"`, and `"shelf"` built-in pages from `IslandShell`, `BUILTIN_WIDGET_IDS`, `BUILTIN_PAGE_ORDER` (now `["calendar_hub", "system_shelf"]` with automatic `LumenSettings::normalize` migration), Settings page list, i18n, and tests.
   - Kept Home's **WaterCard** (`home-water-card`, `+250 ml` tap + long-press `150/250/500 ml` serving picker) intact on `Page 1` (`HomePage`).

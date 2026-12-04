@@ -751,6 +751,13 @@ impl StorageRepo {
         month: u32,
     ) -> Result<CalendarHubSnapshot, String> {
         let conn = self.conn.lock().map_err(|_| "storage lock poisoned")?;
+        let today_local = Local::now().format("%Y-%m-%d").to_string();
+        let _ = conn.execute(
+            "DELETE FROM calendar_tasks
+             WHERE done_at IS NOT NULL
+               AND COALESCE(date(done_at, 'localtime'), substr(done_at, 1, 10)) < ?1",
+            params![today_local],
+        );
         let day_marks = rebuild_day_marks_for_conn(&conn, year, month)?;
 
         let tasks = {

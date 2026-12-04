@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import {
   CloudIcon,
   CloudRainIcon,
-  CompassIcon,
   MoonStarGlyph,
   MoonStarIcon,
   SunGlyph,
@@ -30,21 +29,6 @@ import {
   type DayArcGeometry,
 } from "../hooks/useDayArcGeometry";
 
-const KAABA_LAT_DEG = 21.4225;
-const KAABA_LON_DEG = 39.8262;
-
-function computeQiblaBearing(latDeg: number, lonDeg: number): { deg: number; cardinal: string } {
-  const phi1 = (latDeg * Math.PI) / 180;
-  const phi2 = (KAABA_LAT_DEG * Math.PI) / 180;
-  const dLambda = ((KAABA_LON_DEG - lonDeg) * Math.PI) / 180;
-  const y = Math.sin(dLambda) * Math.cos(phi2);
-  const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLambda);
-  const brng = (Math.atan2(y, x) * 180) / Math.PI;
-  const deg = ((Math.round(brng) % 360) + 360) % 360;
-  const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  return { deg, cardinal: dirs[Math.round(deg / 45) % 8] ?? "W" };
-}
-
 export interface DayArcProps {
   geometry: DayArcGeometry;
   schedule: PrayerSchedule | null;
@@ -55,7 +39,7 @@ export interface DayArcProps {
   locationNotSet?: boolean;
   locationDenied?: boolean;
   cityPromptDismissed?: boolean;
-  tasbih: TasbihState;
+  tasbih?: TasbihState;
   zoomMode: ArcZoomMode;
   language: "en" | "bn";
   banglaDigits: boolean;
@@ -69,8 +53,8 @@ export interface DayArcProps {
   onRetryWeather?: () => void;
   onOpenPrayer?: () => void;
   onOpenAgenda: () => void;
-  onIncrementTasbih: () => void;
-  onResetTasbih: () => void;
+  onIncrementTasbih?: () => void;
+  onResetTasbih?: () => void;
 }
 
 const EVENT_COLORS = {
@@ -102,7 +86,6 @@ export function DayArc({
   locationNotSet = false,
   locationDenied = false,
   cityPromptDismissed = false,
-  tasbih,
   zoomMode,
   language,
   banglaDigits,
@@ -116,31 +99,16 @@ export function DayArc({
   onRetryWeather,
   onOpenPrayer,
   onOpenAgenda,
-  onIncrementTasbih,
-  onResetTasbih,
 }: DayArcProps) {
   const msg = getMessages(language);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const lastBucketRef = useRef<number | null>(null);
   const markerButtonsRef = useRef<Array<HTMLButtonElement | null>>([]);
   const [hoverInfo, setHoverInfo] = useState<ReturnType<typeof inspectArcAtSvgX> | null>(null);
-  const [qiblaOpen, setQiblaOpen] = useState(false);
   const [allSlotsOpen, setAllSlotsOpen] = useState(false);
   const [animU, setAnimU] = useState<number | null>(() =>
     isVisible && !reduceMotion && isFirstOpenOfDay ? 0 : null,
   );
-
-  const qiblaInfo = useMemo(() => {
-    const cityMatch = cities.find(
-      (c) =>
-        schedule &&
-        (c.name_en.toLowerCase() === schedule.city_name.toLowerCase() ||
-          c.name_bn === schedule.city_name),
-    );
-    const lat = schedule?.latitude ?? cityMatch?.latitude ?? 23.8103;
-    const lon = schedule?.longitude ?? cityMatch?.longitude ?? 90.4125;
-    return computeQiblaBearing(lat, lon);
-  }, [cities, schedule]);
 
   useEffect(() => {
     if (!isVisible || reduceMotion || !isFirstOpenOfDay) {
@@ -366,56 +334,9 @@ export function DayArc({
         </div>
       </div>
 
-      {/* Centered dome utility chips — resting inside the open arch belly above the horizon */}
-      <div className="pointer-events-auto absolute bottom-[52px] left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap">
-        <button
-          type="button"
-          onClick={(e) => {
-            if (e.shiftKey) {
-              onResetTasbih();
-            } else {
-              void playUiSound("toggle_on");
-              onIncrementTasbih();
-            }
-          }}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            onResetTasbih();
-          }}
-          aria-label={`${msg.home.arc.tasbih} ${tasbih.count}`}
-          className={`home-glass-chip type-home-micro inline-flex h-[20px] items-center gap-1 px-2.5 text-white ${
-            reduceMotion ? "" : "transition-transform duration-100 active:scale-95"
-          }`}
-          data-testid="tasbih-chip"
-        >
-          <span>{msg.home.arc.tasbih}</span>
-          <span className="font-semibold tabular-nums">
-            {formatDigits(tasbih.count, banglaDigits)}
-          </span>
-        </button>
-        <button
-          type="button"
-          data-testid="home-qibla-btn"
-          aria-pressed={qiblaOpen}
-          onClick={() => setQiblaOpen((v) => !v)}
-          className={`home-glass-chip type-home-micro inline-flex h-[20px] items-center gap-1 px-2.5 ${
-            reduceMotion ? "" : "transition-transform duration-100 active:scale-95"
-          }`}
-          style={{
-            color: qiblaOpen ? COLOR_TOKENS.accentGreen : COLOR_TOKENS.textPrimary,
-            borderColor: qiblaOpen ? COLOR_TOKENS.accentGreen : undefined,
-          }}
-        >
-          <CompassIcon size={10} />
-          <span className="tabular-nums">
-            {qiblaOpen
-              ? formatDigits(`${qiblaInfo.deg}° ${qiblaInfo.cardinal}`, banglaDigits)
-              : language === "bn"
-                ? "কিবলা"
-                : "Qibla"}
-          </span>
-        </button>
-        {schedule?.is_ramadan && schedule.sehri_iftar_label && (
+      {/* Ramadan badge (when active) */}
+      {schedule?.is_ramadan && schedule.sehri_iftar_label && (
+        <div className="pointer-events-auto absolute bottom-[52px] left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap">
           <span
             data-testid="ramadan-badge"
             className="type-home-micro rounded-full px-2 py-0.5 font-medium"
@@ -426,8 +347,8 @@ export function DayArc({
           >
             {formatDigits(schedule.sehri_iftar_label, banglaDigits)}
           </span>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Top-center Set your city dashed calm banner when location off/denied (P1) */}
       {locationNotSet && !cityPromptDismissed && (

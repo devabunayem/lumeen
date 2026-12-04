@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { motion } from "motion/react";
-import { CheckIcon, PlusIcon } from "../design/icons";
+import { CheckIcon, CloseIcon, PlusIcon } from "../design/icons";
 import { MOTION_PRESETS } from "../design/motion";
 import { playUiSound } from "../design/sounds";
 import { COLOR_TOKENS } from "../design/tokens";
@@ -162,7 +162,7 @@ export function TodoCard({
                     }
                     swipeStartXRef.current = null;
                   }}
-                  className="relative flex items-center justify-between gap-1.5 text-[10.5px]"
+                  className="group/todo relative flex items-center justify-between gap-1 text-[10.5px]"
                 >
                   <button
                     type="button"
@@ -217,16 +217,34 @@ export function TodoCard({
                     </span>
                   </button>
 
-                  {dueLabel && (
-                    <span
-                      className="shrink-0 text-[9.5px] font-normal tabular-nums"
-                      style={{
-                        color: isOverdue ? COLOR_TOKENS.calDeadline : COLOR_TOKENS.textSecondary,
-                      }}
-                    >
-                      {dueLabel}
-                    </span>
-                  )}
+                  <div className="flex shrink-0 items-center gap-1">
+                    {dueLabel && (
+                      <span
+                        className="text-[9.5px] font-normal tabular-nums"
+                        style={{
+                          color: isOverdue ? COLOR_TOKENS.calDeadline : COLOR_TOKENS.textSecondary,
+                        }}
+                      >
+                        {dueLabel}
+                      </span>
+                    )}
+                    {onDeleteTask && (
+                      <button
+                        type="button"
+                        data-testid={`cal-task-delete-${task.id}`}
+                        aria-label={language === "bn" ? "টু-ডু মুছুন" : "Delete task"}
+                        title={language === "bn" ? "টু-ডু মুছুন" : "Delete task"}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteTask(task.id);
+                        }}
+                        className="flex h-[14px] w-[14px] cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-white/45 opacity-0 transition-opacity group-hover/todo:opacity-100 hover:bg-white/10 hover:text-[#ff453a] focus-visible:opacity-100"
+                        style={{ opacity: isDone ? 0.85 : undefined }}
+                      >
+                        <CloseIcon size={8} />
+                      </button>
+                    )}
+                  </div>
 
                   {moveMenuTaskId === task.id && (
                     <div

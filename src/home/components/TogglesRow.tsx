@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
   AirplaneIcon,
@@ -9,6 +9,7 @@ import {
   LockIcon,
   MicIcon,
   MicOffIcon,
+  PlusIcon,
   ScreenRecordIcon,
   SettingsIcon,
   SnippingToolIcon,
@@ -21,7 +22,13 @@ import { playUiSound } from "../../design/sounds";
 import { COLOR_TOKENS } from "../../design/tokens";
 import { getMessages } from "../../i18n";
 import { formatDigits } from "../../i18n/digits";
-import { DESKTOP_DEFAULT_SHORTCUTS, type HomeShortcutId } from "../../settings";
+import { systemAppIcon } from "../../lib/ipc";
+import {
+  ALL_HOME_SHORTCUTS,
+  type CustomAppShortcut,
+  DESKTOP_DEFAULT_SHORTCUTS,
+  type HomeShortcutId,
+} from "../../settings";
 
 export interface TogglesState {
   focus: boolean;
@@ -30,6 +37,7 @@ export interface TogglesState {
   silentMode: boolean;
   wifi?: boolean;
   bluetooth?: boolean;
+  airplane?: boolean;
 }
 
 export interface TogglesRowProps {
@@ -38,6 +46,7 @@ export interface TogglesRowProps {
   banglaDigits: boolean;
   toggles: TogglesState;
   shortcuts?: HomeShortcutId[];
+  customApps?: CustomAppShortcut[];
   reduceMotion: boolean;
   onLaunchScreenshot: () => Promise<void> | void;
   onLaunchScreenRecord: () => Promise<void> | void;
@@ -50,6 +59,7 @@ export interface TogglesRowProps {
   onToggleBluetooth?: () => Promise<boolean> | void;
   onOpenAirplane?: () => Promise<void> | void;
   onOpenHotspot?: () => Promise<void> | void;
+  onLaunchCustomApp?: (target: string) => Promise<void> | void;
   onOpenSettings: () => void;
   onToggleShape?: () => void;
 }
@@ -93,6 +103,7 @@ export function TogglesRow({
   banglaDigits,
   toggles,
   shortcuts,
+  customApps = [],
   reduceMotion,
   onLaunchScreenshot,
   onLaunchScreenRecord,
@@ -105,13 +116,49 @@ export function TogglesRow({
   onToggleBluetooth,
   onOpenAirplane,
   onOpenHotspot,
+  onLaunchCustomApp,
   onOpenSettings,
   onToggleShape,
 }: TogglesRowProps) {
   const msg = getMessages(language);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [flashKey, setFlashKey] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [resolvedAppIcons, setResolvedAppIcons] = useState<Record<string, string>>({});
+  const moreRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    for (const app of customApps) {
+      if (app.iconDataUrl || resolvedAppIcons[app.target]) continue;
+      void systemAppIcon(app.target).then((icon) => {
+        if (!active || !icon) return;
+        setResolvedAppIcons((prev) => (prev[app.target] ? prev : { ...prev, [app.target]: icon }));
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [customApps, resolvedAppIcons]);
   const { datePart, timePart } = formatHeaderDate(nowDate, banglaDigits);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMoreOpen(false);
+    };
+    window.addEventListener("mousedown", onDocDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDocDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [moreOpen]);
 
   const triggerError = (key: string) => {
     void playUiSound("error");
@@ -281,7 +328,7 @@ export function TogglesRow({
     airplane: {
       key: "airplane",
       label: isBn ? "এরোপ্লেন মোড" : "Airplane mode",
-      active: false,
+      active: Boolean(toggles.airplane),
       activeColor: COLOR_TOKENS.accentOrange,
       pressable: false,
       icon: <AirplaneIcon size={14} />,
@@ -311,10 +358,15 @@ export function TogglesRow({
   const activeShortcutList = (
     shortcuts && shortcuts.length > 0 ? shortcuts : DESKTOP_DEFAULT_SHORTCUTS
   ).slice(0, 8);
-  const renderedButtons = activeShortcutList.map((id) => shortcutById[id]);
+  const renderedButtons = activeShortcutList
+    .map((id) => shortcutById[id])
+    .filter((btn): btn is (typeof shortcutById)[HomeShortcutId] => Boolean(btn));
+  const extraShortcuts = ALL_HOME_SHORTCUTS.filter((id) => !activeShortcutList.includes(id))
+    .map((id) => shortcutById[id])
+    .filter((btn): btn is (typeof shortcutById)[HomeShortcutId] => Boolean(btn));
 
   return (
-    <header className="relative z-10 grid h-[28px] w-full grid-cols-[1fr_auto_1fr] items-center">
+    <header className="relative z-40 grid h-[28px] w-full grid-cols-[1fr_auto_1fr] items-center">
       <div
         data-testid="home-header-clock"
         title="Toggle date & time"
@@ -380,9 +432,144 @@ export function TogglesRow({
             </div>
           );
         })}
+
+        <div ref={moreRef} className="relative flex items-center justify-center">
+          <motion.button
+            type="button"
+            data-testid="home-more-btn"
+            aria-expanded={moreOpen}
+            aria-label={isBn ? "আরও শর্টকাট ও অ্যাপ" : "More shortcuts and apps"}
+            onClick={() => setMoreOpen((v) => !v)}
+            whileTap={
+              reduceMotion ? undefined : { scale: 0.94, transition: MOTION_PRESETS.pressFeedback }
+            }
+            className="-my-[2px] flex h-[24px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10px] font-medium whitespace-nowrap transition-colors"
+            style={{
+              background: moreOpen ? COLOR_TOKENS.accentBlue : COLOR_TOKENS.toggleOff,
+              color: moreOpen ? COLOR_TOKENS.textPrimary : COLOR_TOKENS.toggleIconOff,
+              border: `1px solid ${moreOpen ? COLOR_TOKENS.hairlineTop : COLOR_TOKENS.hairline}`,
+            }}
+          >
+            <span>{isBn ? "আরও" : "More"}</span>
+            <span className="text-[9px] opacity-75">▾</span>
+          </motion.button>
+
+          {moreOpen && (
+            <motion.div
+              data-testid="home-more-dropdown"
+              initial={reduceMotion ? false : { opacity: 0, y: -4, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={MOTION_PRESETS.snappy}
+              className="absolute top-[34px] right-0 z-50 w-max max-w-[214px] rounded-[20px] p-2"
+              style={{
+                background: COLOR_TOKENS.surface,
+                border: `1px solid ${COLOR_TOKENS.chipGlassBorder}`,
+                boxShadow: "0 18px 44px rgba(0, 0, 0, 0.94)",
+                color: COLOR_TOKENS.textPrimary,
+              }}
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
+                {extraShortcuts.map((btn) => (
+                  <motion.button
+                    key={btn.key}
+                    type="button"
+                    data-testid={`more-shortcut-${btn.key}`}
+                    aria-label={btn.label}
+                    aria-pressed={btn.pressable ? btn.active : undefined}
+                    title={btn.label}
+                    onClick={() => {
+                      btn.onClick();
+                      setMoreOpen(false);
+                    }}
+                    whileTap={
+                      reduceMotion
+                        ? undefined
+                        : { scale: 0.92, transition: MOTION_PRESETS.pressFeedback }
+                    }
+                    className="flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-full transition-colors duration-150"
+                    style={{
+                      background: btn.active ? btn.activeColor : COLOR_TOKENS.toggleOff,
+                      color: btn.active ? COLOR_TOKENS.textPrimary : COLOR_TOKENS.toggleIconOff,
+                      border: `1px solid ${btn.active ? COLOR_TOKENS.hairlineTop : COLOR_TOKENS.hairline}`,
+                    }}
+                  >
+                    {btn.icon}
+                  </motion.button>
+                ))}
+
+                {customApps.map((app) => {
+                  const iconUrl = app.iconDataUrl || resolvedAppIcons[app.target];
+                  return (
+                    <motion.button
+                      key={app.id}
+                      type="button"
+                      data-testid={`more-app-${app.id}`}
+                      aria-label={app.name}
+                      title={app.name}
+                      onClick={() => {
+                        setMoreOpen(false);
+                        void onLaunchCustomApp?.(app.target);
+                      }}
+                      whileTap={
+                        reduceMotion
+                          ? undefined
+                          : { scale: 0.92, transition: MOTION_PRESETS.pressFeedback }
+                      }
+                      className="flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-full transition-colors duration-150 hover:bg-white/15"
+                      style={{
+                        background: COLOR_TOKENS.toggleOff,
+                        color: COLOR_TOKENS.textPrimary,
+                        border: `1px solid ${COLOR_TOKENS.hairline}`,
+                      }}
+                    >
+                      {iconUrl ? (
+                        <img
+                          src={iconUrl}
+                          alt=""
+                          className="h-[16px] w-[16px] rounded-[3px] object-contain"
+                        />
+                      ) : (
+                        <span
+                          className="text-[11px] font-bold"
+                          style={{ color: COLOR_TOKENS.accentBlue }}
+                        >
+                          {app.name.trim().slice(0, 1).toUpperCase() || "A"}
+                        </span>
+                      )}
+                    </motion.button>
+                  );
+                })}
+
+                <motion.button
+                  type="button"
+                  data-testid="more-add-shortcut-btn"
+                  aria-label={isBn ? "অ্যাপ শর্টকাট যোগ করুন" : "Add shortcut"}
+                  title={isBn ? "অ্যাপ শর্টকাট যোগ করুন" : "Add shortcut"}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    onOpenSettings();
+                  }}
+                  whileTap={
+                    reduceMotion
+                      ? undefined
+                      : { scale: 0.92, transition: MOTION_PRESETS.pressFeedback }
+                  }
+                  className="flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-full transition-colors duration-150 hover:bg-white/15"
+                  style={{
+                    background: COLOR_TOKENS.toggleOff,
+                    color: COLOR_TOKENS.toggleIconOff,
+                    border: `1px dashed ${COLOR_TOKENS.chipGlassBorder}`,
+                  }}
+                >
+                  <PlusIcon size={13} />
+                </motion.button>
+              </div>
+            </motion.div>
+          )}
+        </div>
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end">
         <motion.button
           type="button"
           aria-label={msg.home.toggles.settings}

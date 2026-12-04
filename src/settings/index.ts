@@ -10,6 +10,13 @@ export type MonitorMode = "primary" | "active" | "index";
 export type ActionGlowMode = "action" | "always" | "off";
 export type PrayerArrivalModeSetting = "ask" | "auto_pause" | "ignore";
 
+export interface CustomAppShortcut {
+  id: string;
+  name: string;
+  target: string;
+  iconDataUrl?: string | null;
+}
+
 export interface LumenSettings {
   version: number;
   shapeStyle: ShapeStyle;
@@ -81,6 +88,7 @@ export interface LumenSettings {
   lastSeenUpdateTag: string | null;
   coachMarksDone: boolean;
   homeShortcuts: HomeShortcutId[];
+  customApps: CustomAppShortcut[];
 }
 
 export type HomeShortcutId =
@@ -158,7 +166,7 @@ export const DEFAULT_SETTINGS: LumenSettings = {
   startWithWindows: true,
   hotkeyHide: "Ctrl+Alt+L",
   hotkeyExpand: "Ctrl+Alt+Space",
-  pageOrder: ["calendar_hub", "system_shelf"],
+  pageOrder: ["calendar_hub", "notifications_feed", "system_shelf"],
   hiddenPages: [],
   waterGoalMl: 1500,
   mediaExclusions: [],
@@ -211,6 +219,7 @@ export const DEFAULT_SETTINGS: LumenSettings = {
   cityPromptDismissedUntil: null,
   lastSeenUpdateTag: null,
   coachMarksDone: false,
+  customApps: [],
 };
 
 export function resolveSettingsScaleFactor(

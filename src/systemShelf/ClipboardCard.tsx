@@ -251,6 +251,12 @@ export function ClipboardCard({
                     className="mt-[2px] h-[16px] w-[16px] shrink-0 rounded-[5px] border border-white/25"
                     style={{ backgroundColor: item.preview }}
                   />
+                ) : item.kind === "image" && item.preview.startsWith("data:image/") ? (
+                  <img
+                    src={item.preview}
+                    alt="Copied image"
+                    className="mt-[1px] h-[22px] w-[28px] shrink-0 rounded-[5px] border border-white/15 object-cover"
+                  />
                 ) : (
                   <span
                     className="mt-[1px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px]"
@@ -286,7 +292,11 @@ export function ClipboardCard({
                     }`}
                     style={{ color: COLOR_TOKENS.textPrimary }}
                   >
-                    {item.preview}
+                    {item.kind === "image"
+                      ? language === "bn"
+                        ? "কপি করা ছবি"
+                        : "Copied image"
+                      : item.preview}
                   </div>
                   <div
                     className="flex items-center gap-1 text-[9px] leading-tight tabular-nums"

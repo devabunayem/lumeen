@@ -50,14 +50,9 @@ describe("Home Page & /dev/states 20 UI states", () => {
     ).toBeInTheDocument();
   }, 15_000);
 
-  it("supports Home interactions: Tasbih increment, Water +250ml, and Card navigation + Esc return", async () => {
+  it("supports Home interactions: Water +250ml, and Card navigation + Esc return", async () => {
     useIslandStore.setState({ ...INITIAL_ISLAND_CONTEXT, state: "expanded" });
     render(<IslandShell shapeStyle="notch" scaleFactor={1} />);
-
-    const tasbih = await screen.findByTestId("tasbih-chip");
-    expect(tasbih).toHaveTextContent("33");
-    fireEvent.click(tasbih);
-    expect(tasbih).toHaveTextContent("34");
 
     const waterCard = await screen.findByTestId("home-water-card");
     expect(within(waterCard).getByTestId("water-liquid-visual")).toBeInTheDocument();

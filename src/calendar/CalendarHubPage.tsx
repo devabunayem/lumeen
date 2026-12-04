@@ -315,16 +315,32 @@ export function CalendarHubPage({
     >
       {glowEnabled && !reduceTransparency && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div
-            className="absolute -bottom-16 -left-16 h-[210px] w-[240px] rounded-full opacity-80 blur-3xl"
+          <motion.div
+            animate={
+              reduceMotion
+                ? undefined
+                : { scale: [1, 1.09, 1], opacity: [0.74, 0.96, 0.74], x: [0, 8, 0] }
+            }
+            transition={{ duration: 7.5, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute -bottom-16 -left-16 h-[210px] w-[240px] rounded-full blur-3xl"
             style={{ backgroundColor: COLOR_TOKENS.calGlowIndigo }}
           />
-          <div
-            className="absolute -right-12 -bottom-14 h-[190px] w-[220px] rounded-full opacity-90 blur-3xl"
+          <motion.div
+            animate={
+              reduceMotion
+                ? undefined
+                : { scale: [1.05, 0.96, 1.05], opacity: [0.76, 0.96, 0.76], x: [0, -8, 0] }
+            }
+            transition={{ duration: 8.5, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute -right-12 -bottom-14 h-[190px] w-[220px] rounded-full blur-3xl"
             style={{ backgroundColor: COLOR_TOKENS.calGlowGreen }}
           />
-          <div
-            className="absolute -top-12 left-1/2 h-[120px] w-[260px] -translate-x-1/2 rounded-full opacity-90 blur-3xl"
+          <motion.div
+            animate={
+              reduceMotion ? undefined : { scale: [1, 1.07, 1], opacity: [0.75, 0.95, 0.75] }
+            }
+            transition={{ duration: 6.5, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute -top-12 left-1/2 h-[120px] w-[260px] -translate-x-1/2 rounded-full blur-3xl"
             style={{ backgroundColor: COLOR_TOKENS.calGlowAmber }}
           />
         </div>

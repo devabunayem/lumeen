@@ -59,11 +59,17 @@ describe("Hover Auto-Open, Slim Notch 5s Return, Pin & Scroll Paging", () => {
     });
     expect(pill).toHaveAttribute("data-state", "expanded");
 
-    // Wheel #1 from Home -> Calendar Hub (640x312), Wheel #2 -> System & Shelf (640x312) where Pin button lives
+    // Wheel #1 from Home -> Calendar Hub (640x312), Wheel #2 -> Notifications, Wheel #3 -> System & Shelf (640x312) where Pin button lives
     fireEvent.wheel(pill, { deltaY: 120 });
     expect(screen.getByTestId("calendar-hub-page")).toBeInTheDocument();
     expect(pill).toHaveAttribute("data-target-width", "640");
     expect(pill).toHaveAttribute("data-target-height", "312");
+
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    fireEvent.wheel(pill, { deltaY: 120 });
+    expect(screen.getByTestId("notifications-feed-page")).toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(300);
@@ -83,8 +89,12 @@ describe("Hover Auto-Open, Slim Notch 5s Return, Pin & Scroll Paging", () => {
     });
     expect(pill).toHaveAttribute("data-state", "expanded");
 
-    // Unpin and wheel back to Calendar Hub where quick-add opens a focused input
+    // Unpin and wheel back 2 steps to Calendar Hub where quick-add opens a focused input
     fireEvent.click(screen.getByRole("button", { name: "Unpin island" }));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    fireEvent.wheel(pill, { deltaY: -120 });
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -102,7 +112,7 @@ describe("Hover Auto-Open, Slim Notch 5s Return, Pin & Scroll Paging", () => {
     expect(pill).toHaveAttribute("data-state", "expanded");
   });
 
-  it("switches expanded pages on mouse wheel scroll from Home -> Calendar Hub -> System & Shelf", () => {
+  it("switches expanded pages on mouse wheel scroll from Home -> Calendar Hub -> Notifications -> System & Shelf", () => {
     render(<IslandShell hoverToOpen />);
     const pill = screen.getByTestId("lumen-island-pill");
 
@@ -111,6 +121,12 @@ describe("Hover Auto-Open, Slim Notch 5s Return, Pin & Scroll Paging", () => {
 
     fireEvent.wheel(pill, { deltaY: 120 });
     expect(screen.getByTestId("calendar-hub-page")).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    fireEvent.wheel(pill, { deltaY: 120 });
+    expect(screen.getByTestId("notifications-feed-page")).toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(300);

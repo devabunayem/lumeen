@@ -16,6 +16,8 @@
     "homeAccent": "হোম",
     "calendarHubLead": "ক্যালেন্ডার",
     "calendarHubAccent": "হাব",
+    "notificationsLead": "সাম্প্রতিক",
+    "notificationsAccent": "নোটিফিকেশন",
     "systemShelfLead": "সিস্টেম ও",
     "systemShelfAccent": "শেলফ",
     "pluginAccent": "প্লাগইন"
@@ -132,7 +134,7 @@
       "record": "স্ক্রিন রেকর্ড",
       "focus": "ফোকাস টাইমার",
       "mic": "মাইক মিউট",
-      "camera": "ক্যামেরা অন/অফ",
+      "camera": "ক্যামেরা খুলুন",
       "lock": "পিসি লক",
       "silent": "নীরব মোড",
       "wifi": "ওয়াই-ফাই",

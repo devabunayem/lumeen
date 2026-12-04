@@ -16,6 +16,8 @@
     "homeAccent": "Home",
     "calendarHubLead": "Calendar",
     "calendarHubAccent": "Hub",
+    "notificationsLead": "Recent",
+    "notificationsAccent": "Notifications",
     "systemShelfLead": "System &",
     "systemShelfAccent": "Shelf",
     "pluginAccent": "Plugin"
@@ -132,7 +134,7 @@
       "record": "Screen recording",
       "focus": "Focus timer",
       "mic": "Microphone mute",
-      "camera": "Camera on/off",
+      "camera": "Open Camera",
       "lock": "Lock PC",
       "silent": "Silent mode",
       "wifi": "Wi-Fi",

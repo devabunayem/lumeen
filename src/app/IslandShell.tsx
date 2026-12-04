@@ -26,6 +26,7 @@ import { BASE_GEOMETRY, measureNotificationDimensions, type ShapeStyle } from ".
 import { CalendarHubPage } from "../calendar/CalendarHubPage";
 import { CalendarSyncSheet } from "../calendar/CalendarSyncSheet";
 import { HomePage } from "../home/HomePage";
+import { NotificationsPage } from "../notifications/NotificationsPage";
 import { CoachMarksOverlay } from "../onboarding/CoachMarksOverlay";
 import { NotchOnboarding } from "../onboarding/NotchOnboarding";
 import { type AppLanguage, getMessages } from "../i18n";
@@ -73,13 +74,14 @@ import {
   openSettingsWindow,
   pluginsList,
   notifyRequestAccess,
+  notificationsActivateApp,
+  notificationsRecentClear,
+  notificationsRecentList,
   onboardingSetState,
-  appDismissCrashRecovery,
-  appGetCrashRecovery,
-  appReportProblem,
-  type CrashRecoveryNotice,
+  type RecentNotificationItem,
+  subscribeRecentNotificationsUpdated,
+  systemLaunchApp,
   type UpdateCheckResult,
-  subscribeCrashRecovery,
   subscribeUpdateCheckResult,
   systemOpenLocationSettings,
   systemOpenNotificationSettings,
@@ -357,6 +359,7 @@ export function IslandShell({
   const [isLaptopDevice, setIsLaptopDevice] = useState(false);
   const [wifiOn, setWifiOn] = useState(false);
   const [bluetoothOn, setBluetoothOn] = useState(false);
+  const [airplaneOn, setAirplaneOn] = useState(false);
 
   useEffect(() => {
     if (!isTauriRuntime()) {
@@ -457,7 +460,7 @@ export function IslandShell({
   const [activeReminderAlert, setActiveReminderAlert] = useState<ReminderAlertPayload | null>(null);
   const [weatherError, setWeatherError] = useState<string | null>(null);
   const [updateNotice, setUpdateNotice] = useState<UpdateCheckResult | null>(null);
-  const [crashNotice, setCrashNotice] = useState<CrashRecoveryNotice | null>(null);
+  const [recentNotifications, setRecentNotifications] = useState<RecentNotificationItem[]>([]);
   const [onboardingSyncOpen, setOnboardingSyncOpen] = useState(false);
   const [localOnboardingStep, setLocalOnboardingStep] = useState(onboardingStep);
   const [activeLumiAction, setActiveLumiAction] = useState<{
@@ -830,6 +833,15 @@ export function IslandShell({
         },
       ],
       [
+        "notifications_feed",
+        {
+          id: "notifications_feed",
+          titleLead: msg.pages.notificationsLead,
+          titleAccent: msg.pages.notificationsAccent,
+          accentVar: "var(--accent-primary)",
+        },
+      ],
+      [
         "system_shelf",
         {
           id: "system_shelf",
@@ -893,14 +905,25 @@ export function IslandShell({
     void ledgerGet().then((l) => l && setLedger(l));
     void clipboardGetLatest().then((c) => c && setClipboard(c));
     void systemBatteryStatus().then((b) => b && setBatteryState(b));
-    void systemQuickTogglesState().then((qt) => {
-      if (qt) {
-        setFocusOn(qt.focus);
-        setMicMuted(qt.micMuted);
-        setCameraEnabled(qt.cameraEnabled);
-        setSilentModeOn(qt.silentMode);
+    const applyQuickToggles = (qt: Awaited<ReturnType<typeof systemQuickTogglesState>> | null) => {
+      if (!qt) {
+        return;
       }
-    });
+      if (qt.wifi !== null && qt.wifi !== undefined) {
+        setWifiOn(qt.wifi);
+      }
+      if (qt.bluetooth !== null && qt.bluetooth !== undefined) {
+        setBluetoothOn(qt.bluetooth);
+      }
+      if (qt.airplane !== undefined) {
+        setAirplaneOn(qt.airplane);
+      }
+      setFocusOn(qt.focus);
+      setMicMuted(qt.micMuted);
+      setCameraEnabled(qt.cameraEnabled);
+      setSilentModeOn(qt.silentMode);
+    };
+    void systemQuickTogglesState().then(applyQuickToggles);
     void systemGetMicMuted().then((muted) => setMicMuted(muted));
     void calendarHubGetSnapshot(calendarMonthCursor.year, calendarMonthCursor.month)
       .then((snap) => {
@@ -911,6 +934,47 @@ export function IslandShell({
         setCalendarHubLoading(false);
       });
   }, [waterGoalMl, calendarMonthCursor.year, calendarMonthCursor.month]);
+
+  // Re-sync live Windows toggle states (Wi-Fi, Bluetooth, Airplane, Mic, Camera, Focus, DND)
+  // whenever the island opens or regains focus, and refresh every 2.5s while expanded.
+  useEffect(() => {
+    if (!isTauriRuntime()) {
+      return;
+    }
+    let active = true;
+    const syncQuickToggles = () => {
+      void systemQuickTogglesState().then((qt) => {
+        if (!active || !qt) {
+          return;
+        }
+        if (qt.wifi !== null && qt.wifi !== undefined) {
+          setWifiOn(qt.wifi);
+        }
+        if (qt.bluetooth !== null && qt.bluetooth !== undefined) {
+          setBluetoothOn(qt.bluetooth);
+        }
+        if (qt.airplane !== undefined) {
+          setAirplaneOn(qt.airplane);
+        }
+        setFocusOn(qt.focus);
+        setMicMuted(qt.micMuted);
+        setCameraEnabled(qt.cameraEnabled);
+        setSilentModeOn(qt.silentMode);
+      });
+    };
+    if (state === "expanded") {
+      syncQuickToggles();
+    }
+    window.addEventListener("focus", syncQuickToggles);
+    const timer = state === "expanded" ? window.setInterval(syncQuickToggles, 2500) : undefined;
+    return () => {
+      active = false;
+      window.removeEventListener("focus", syncQuickToggles);
+      if (timer !== undefined) {
+        window.clearInterval(timer);
+      }
+    };
+  }, [state]);
 
   useEffect(() => {
     if (!isTauriRuntime()) {
@@ -1195,8 +1259,27 @@ export function IslandShell({
     }).then((fn) => {
       unlistenClipPaused = fn;
     });
+    let recentMounted = true;
+    let unlistenRecentNotifs: (() => void) | null = null;
+    void notificationsRecentList().then((items) => {
+      if (recentMounted) {
+        setRecentNotifications(items);
+      }
+    });
+    void subscribeRecentNotificationsUpdated((items) => {
+      if (recentMounted) {
+        setRecentNotifications(items);
+      }
+    }).then((unlisten) => {
+      if (recentMounted) {
+        unlistenRecentNotifs = unlisten;
+      } else {
+        unlisten();
+      }
+    });
 
     return () => {
+      recentMounted = false;
       unlistenFs?.();
       unlistenExpand?.();
       unlistenHide?.();
@@ -1214,6 +1297,7 @@ export function IslandShell({
       unlistenSysTelemetry?.();
       unlistenClipHistory?.();
       unlistenClipPaused?.();
+      unlistenRecentNotifs?.();
     };
   }, [dispatch, mediaExclusions]);
 
@@ -1251,21 +1335,13 @@ export function IslandShell({
       return;
     }
     let unlistenUpdate: (() => void) | undefined;
-    let unlistenCrash: (() => void) | undefined;
-    void appGetCrashRecovery().then((notice) => notice && setCrashNotice(notice));
     void subscribeUpdateCheckResult((res) => {
       setUpdateNotice(res);
     }).then((fn) => {
       unlistenUpdate = fn;
     });
-    void subscribeCrashRecovery((notice) => {
-      setCrashNotice(notice);
-    }).then((fn) => {
-      unlistenCrash = fn;
-    });
     return () => {
       unlistenUpdate?.();
-      unlistenCrash?.();
     };
   }, []);
 
@@ -1273,6 +1349,7 @@ export function IslandShell({
   const activePage = pages[safePageIndex] ?? pages[0];
   const isHomePage = activePage.id === "home";
   const isCalendarHubPage = activePage.id === "calendar_hub";
+  const isNotificationsFeedPage = activePage.id === "notifications_feed";
   const isSystemShelfPage = activePage.id === "system_shelf";
   const isHomeSizedPage = !onboardingDone || isHomePage;
 
@@ -1427,7 +1504,7 @@ export function IslandShell({
       case "expanded":
         return isCalendarHubPage
           ? BASE_GEOMETRY.calendarHubExpanded
-          : isSystemShelfPage
+          : isSystemShelfPage || isNotificationsFeedPage
             ? BASE_GEOMETRY.systemShelfExpanded
             : isHomeSizedPage
               ? BASE_GEOMETRY.homeExpanded
@@ -1450,6 +1527,7 @@ export function IslandShell({
     effectiveState,
     isSlimQuiet,
     isCalendarHubPage,
+    isNotificationsFeedPage,
     isSystemShelfPage,
     isHomeSizedPage,
     activeReminderAlert,
@@ -1564,6 +1642,7 @@ export function IslandShell({
     isFloatingPill,
     isExpanded,
     isCalendarHubPage,
+    isNotificationsFeedPage,
     isSystemShelfPage,
     isHomeSizedPage,
     homeVisibleNow,
@@ -1779,7 +1858,7 @@ export function IslandShell({
           }
         }}
       >
-        {!isFloatingPill && (
+        {!isFloatingPill && !isSlimQuiet && (
           <>
             <svg
               width="16"
@@ -1914,6 +1993,12 @@ export function IslandShell({
                   notification={activeNotification}
                   language={language}
                   expanded={notifyExpanded}
+                  onActivate={() =>
+                    void notificationsActivateApp(
+                      activeNotification.source_app_id,
+                      activeNotification.app_name,
+                    )
+                  }
                   onToggleExpand={(next) => {
                     setNotifyExpanded(next);
                     if (hudTimerRef.current !== null) {
@@ -2471,11 +2556,13 @@ export function IslandShell({
                             silentMode: silentModeOn,
                             wifi: wifiOn,
                             bluetooth: bluetoothOn,
+                            airplane: airplaneOn,
                           }}
                           homeShortcuts={resolveHomeShortcuts(
                             fullSettings?.homeShortcuts,
                             isLaptopDevice,
                           )}
+                          customApps={fullSettings?.customApps ?? []}
                           batteryPct={batteryState ? batteryState[0] : null}
                           isCharging={batteryState ? batteryState[1] : false}
                           language={language}
@@ -2567,6 +2654,9 @@ export function IslandShell({
                           }}
                           onOpenHotspot={async () => {
                             await systemOpenHotspotSettings();
+                          }}
+                          onLaunchCustomApp={async (target) => {
+                            await systemLaunchApp(target);
                           }}
                           onIncrementTasbih={() => {
                             setTasbih((cur) => ({ ...cur, count: cur.count + 1 }));
@@ -2912,6 +3002,80 @@ export function IslandShell({
                             );
                           }}
                           onMonthChange={(year, month) => setCalendarMonthCursor({ year, month })}
+                        />
+                      </div>
+                    </motion.div>
+                  ) : isNotificationsFeedPage ? (
+                    <motion.div
+                      key="page-notifications_feed"
+                      custom={slideDirection}
+                      variants={{
+                        enter: (direction: number) => ({
+                          x: prefersReducedMotion ? 0 : direction > 0 ? 72 : -72,
+                          opacity: 0,
+                          scale: prefersReducedMotion ? 1 : 0.985,
+                        }),
+                        center: {
+                          x: 0,
+                          opacity: 1,
+                          scale: 1,
+                          transition: {
+                            duration: prefersReducedMotion ? 0.08 : 0.22,
+                            ease: [0.22, 1, 0.36, 1],
+                          },
+                        },
+                        exit: (direction: number) => ({
+                          x: prefersReducedMotion ? 0 : direction > 0 ? -72 : 72,
+                          opacity: 0,
+                          scale: prefersReducedMotion ? 1 : 0.985,
+                          transition: {
+                            duration: prefersReducedMotion ? 0.08 : 0.16,
+                            ease: [0.22, 1, 0.36, 1],
+                          },
+                        }),
+                      }}
+                      initial="enter"
+                      animate="center"
+                      exit="exit"
+                      className="absolute inset-0 flex items-start justify-center"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <div
+                        className="origin-top shrink-0"
+                        style={{
+                          width: `${BASE_GEOMETRY.systemShelfExpanded.width}px`,
+                          height: `${BASE_GEOMETRY.systemShelfExpanded.height}px`,
+                          transform: scaleFactor !== 1 ? `scale(${scaleFactor})` : undefined,
+                        }}
+                      >
+                        <NotificationsPage
+                          items={recentNotifications}
+                          notificationsEnabled={fullSettings?.notificationsEnabled ?? false}
+                          nowDate={nowDate}
+                          language={language}
+                          banglaDigits={banglaDigits}
+                          reduceMotion={prefersReducedMotion}
+                          reduceTransparency={reduceTransparency}
+                          glowEnabled={glowEnabled}
+                          onClearAll={() => {
+                            void notificationsRecentClear().then((next) => {
+                              setRecentNotifications(next);
+                            });
+                          }}
+                          onOpenSettings={() => {
+                            if (onOpenSettings) {
+                              onOpenSettings();
+                            } else {
+                              void openSettingsWindow();
+                            }
+                          }}
+                          onOpenNotificationSettings={() => {
+                            if (onOpenSettings) {
+                              onOpenSettings();
+                            } else {
+                              void openSettingsWindow();
+                            }
+                          }}
                         />
                       </div>
                     </motion.div>
@@ -3462,39 +3626,23 @@ export function IslandShell({
                   )}
                 </AnimatePresence>
 
-                {(crashNotice || updateNotice) && (
+                {updateNotice && (
                   <div
-                    data-testid={crashNotice ? "crash-recovery-banner" : "update-available-banner"}
+                    data-testid="update-available-banner"
                     onClick={(e) => e.stopPropagation()}
                     className="pointer-events-auto absolute top-2 right-3 z-40 flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium shadow-md backdrop-blur-md"
                     style={{
                       background: "var(--surface-raised)",
-                      borderColor: crashNotice ? "var(--accent-orange)" : "var(--accent-blue)",
+                      borderColor: "var(--accent-blue)",
                       color: "var(--text-primary)",
                     }}
                   >
                     <span>
-                      {crashNotice
-                        ? crashNotice.doubleCrash
-                          ? msg.home.scenes.crashRepeated
-                          : msg.home.scenes.crashRecovered
-                        : updateNotice?.available
-                          ? msg.home.scenes.updateAvailable.replace(
-                              "{{tag}}",
-                              updateNotice.latestTag,
-                            )
-                          : msg.home.scenes.upToDate}
+                      {updateNotice.available
+                        ? msg.home.scenes.updateAvailable.replace("{{tag}}", updateNotice.latestTag)
+                        : msg.home.scenes.upToDate}
                     </span>
-                    {crashNotice ? (
-                      <button
-                        type="button"
-                        onClick={() => void appReportProblem()}
-                        className="cursor-pointer font-semibold"
-                        style={{ color: "var(--accent-orange)" }}
-                      >
-                        {msg.home.scenes.reportProblem}
-                      </button>
-                    ) : updateNotice?.available ? (
+                    {updateNotice.available && (
                       <button
                         type="button"
                         onClick={() => void calendarHubOpenExternalUrl(updateNotice.releaseUrl)}
@@ -3503,17 +3651,10 @@ export function IslandShell({
                       >
                         {msg.home.scenes.viewRelease}
                       </button>
-                    ) : null}
+                    )}
                     <button
                       type="button"
-                      onClick={() => {
-                        if (crashNotice) {
-                          setCrashNotice(null);
-                          void appDismissCrashRecovery();
-                        } else {
-                          setUpdateNotice(null);
-                        }
-                      }}
+                      onClick={() => setUpdateNotice(null)}
                       className="cursor-pointer"
                       style={{ color: "var(--text-secondary)" }}
                     >

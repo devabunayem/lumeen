@@ -1,6 +1,6 @@
 import type { LoadedPlugin } from "../lib/ipc";
 
-export const BUILTIN_WIDGET_IDS = ["calendar_hub", "system_shelf"] as const;
+export const BUILTIN_WIDGET_IDS = ["calendar_hub", "notifications_feed", "system_shelf"] as const;
 
 export interface IslandPageMeta {
   id: string;
