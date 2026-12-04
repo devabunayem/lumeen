@@ -596,6 +596,15 @@ pub const ALL_HOME_SHORTCUT_IDS: &[&str] = &[
 ];
 
 #[must_use]
+pub const fn should_allow_weather_fetch(
+    onboarding_done: bool,
+    city_confirmed: bool,
+    location_opt_in: bool,
+) -> bool {
+    onboarding_done && (city_confirmed || location_opt_in)
+}
+
+#[must_use]
 pub fn default_home_shortcuts(is_laptop: bool) -> Vec<String> {
     if is_laptop {
         vec![
@@ -1038,6 +1047,10 @@ mod tests {
         assert!(!defaults.screen_share_notice_shown);
         assert!(!defaults.coach_marks_done);
         assert!(defaults.last_seen_update_tag.is_none());
+        assert!(!should_allow_weather_fetch(false, false, false));
+        assert!(!should_allow_weather_fetch(true, false, false));
+        assert!(should_allow_weather_fetch(true, true, false));
+        assert!(should_allow_weather_fetch(true, false, true));
 
         let sanitized = sanitize_diagnostic_log(
             r"[2026-11-28] Opened C:\Users\Alice\AppData\Roaming\Lumen\lumen.log?token=secret123",

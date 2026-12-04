@@ -981,7 +981,7 @@ export function IslandShell({
       return;
     }
     let cancelled = false;
-    const allowWeatherNetwork = onboardingDone || cityConfirmed || locationOptIn;
+    const allowWeatherNetwork = onboardingDone && (cityConfirmed || locationOptIn);
     void Promise.resolve()
       .then(() => {
         if (!allowWeatherNetwork) {

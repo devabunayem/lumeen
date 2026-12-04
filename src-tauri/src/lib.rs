@@ -1780,9 +1780,9 @@ async fn weather_get_current(
         return Ok(cached);
     }
 
-    // Zero outbound weather network calls before onboarding finishes or the user opts into a city/location.
-    if !onboarding_done && !city_confirmed && !location_opt_in {
-        return Err("weather awaiting onboarding or city selection".into());
+    // Zero outbound weather network calls until onboarding finishes AND the user explicitly confirms a city or location opt-in.
+    if !lumen_core::should_allow_weather_fetch(onboarding_done, city_confirmed, location_opt_in) {
+        return Err("weather awaiting onboarding or explicit city/location consent".into());
     }
 
     let city_clone = city_name.clone();
