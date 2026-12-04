@@ -40,7 +40,7 @@ export function DevLumiPage() {
         {/* Header & Interactive Inspector */}
         <div className="flex flex-wrap items-center justify-between gap-6 border-b border-white/10 pb-8">
           <div className="flex items-center gap-6">
-            <div className="flex h-[132px] w-[132px] items-center justify-center rounded-3xl border border-white/10 bg-black/40">
+            <div className="flex h-[168px] w-[168px] items-center justify-center rounded-3xl border border-white/10 bg-black/40">
               <div style={{ transform: scale150 ? "scale(1.5)" : undefined }}>
                 <Lumi
                   size={96}

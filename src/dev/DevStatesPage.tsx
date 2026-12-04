@@ -310,6 +310,7 @@ function buildAll20States(): StateSpec[] {
       label: "11. Location not set (manual city works)",
       props: {
         ...b,
+        weather: null,
         locationNotSet: true,
         weather: {
           tempC: 28,
@@ -1241,6 +1242,7 @@ function buildLaunchPackStates(): LaunchPackStateItem[] {
       language: "en",
       props: {
         ...b,
+        weather: null,
         locationNotSet: true,
         locationDenied: true,
         cityPromptDismissed: false,
