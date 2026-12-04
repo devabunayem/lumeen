@@ -76,7 +76,7 @@ export function ScrollOverflowList({
       </div>
 
       {moreBelow && (
-        <div className="sys-scroll-fade pointer-events-none absolute inset-x-0 bottom-0 flex h-[24px] items-end justify-center pb-0.5">
+        <div className="mt-1 flex shrink-0 items-center justify-center">
           <button
             type="button"
             data-testid={scrollBtnTestId}
@@ -85,7 +85,7 @@ export function ScrollOverflowList({
               e.stopPropagation();
               handleScrollStep();
             }}
-            className="pointer-events-auto flex h-[15px] cursor-pointer items-center rounded-full border-0 px-2 text-[8.5px] font-medium leading-none transition-opacity hover:opacity-100"
+            className="flex h-[15px] cursor-pointer items-center rounded-full border-0 px-2 text-[8.5px] font-medium leading-none transition-opacity hover:opacity-100"
             style={{
               backgroundColor: COLOR_TOKENS.calPillBg,
               border: `1px solid ${COLOR_TOKENS.calPillBorder}`,
