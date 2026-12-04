@@ -3185,7 +3185,20 @@ pub fn run() {
             let _ = std::fs::create_dir_all(&plugins_dir);
 
             let settings_path = data_dir.join("settings.json");
+            let first_run_settings = !settings_path.exists();
             let initial_settings = LumenSettings::load_from_path(&settings_path);
+            if first_run_settings {
+                let _ = initial_settings.save_to_path(&settings_path);
+                if initial_settings.start_with_windows {
+                    let exe_path = std::env::current_exe()
+                        .ok()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    if !exe_path.is_empty() {
+                        let _ = set_autostart_enabled(true, &exe_path);
+                    }
+                }
+            }
 
             if let Ok(mut cfg) = shared_config.lock() {
                 cfg.hide_in_fullscreen = initial_settings.hide_in_fullscreen;
