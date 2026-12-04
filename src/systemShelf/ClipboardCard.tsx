@@ -315,7 +315,20 @@ export function ClipboardCard({
                       </>
                     ) : (
                       <>
-                        <span>{item.sensitive ? cMsg.secretTag : item.kind}</span>
+                        <span>
+                          {item.sensitive
+                            ? cMsg.secretTag
+                            : language === "bn"
+                              ? ({
+                                  code: "কোড",
+                                  link: "লিংক",
+                                  color: "রঙ",
+                                  image: "ছবি",
+                                  text: "টেক্সট",
+                                  secret: cMsg.secretTag,
+                                }[item.kind] ?? item.kind)
+                              : item.kind}
+                        </span>
                         {(item.sensitive ? secretMeta : age) && (
                           <span>· {item.sensitive ? secretMeta : age}</span>
                         )}

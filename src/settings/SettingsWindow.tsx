@@ -113,7 +113,11 @@ export function SettingsWindow({
     suppress_native_toast: false,
   });
   const [notifyDenied, setNotifyDenied] = useState(false);
-  const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [statusSaved, setStatusSaved] = useState(false);
+  const showSavedBanner = () => {
+    setStatusSaved(true);
+    setTimeout(() => setStatusSaved(false), 2500);
+  };
   const [warningBanner, setWarningBanner] = useState<string | null>(null);
   const [discoveredPlugins, setDiscoveredPlugins] = useState<LoadedPlugin[]>([]);
   const [installedApps, setInstalledApps] = useState<InstalledAppEntry[]>([]);
@@ -188,9 +192,7 @@ export function SettingsWindow({
         setWarningBanner(warns.length > 0 ? warns.join(" · ") : null);
       }
     }
-    setStatusBanner(msg.settings.saved);
-    const timer = setTimeout(() => setStatusBanner(null), 2500);
-    return () => clearTimeout(timer);
+    showSavedBanner();
   };
 
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -215,9 +217,7 @@ export function SettingsWindow({
       setNotifyCfg(saved);
       setSettings((cur) => ({ ...cur, notificationsEnabled: saved.enabled }));
     }
-    setStatusBanner(msg.settings.saved);
-    const timer = setTimeout(() => setStatusBanner(null), 2500);
-    return () => clearTimeout(timer);
+    showSavedBanner();
   };
 
   const handleExportLogs = async () => {
@@ -227,8 +227,7 @@ export function SettingsWindow({
     } else {
       setExportPathNotice("Sanitized diagnostics ready locally.");
     }
-    setStatusBanner(msg.settings.saved);
-    setTimeout(() => setStatusBanner(null), 2500);
+    showSavedBanner();
   };
 
   const handleDeleteAllData = async () => {
@@ -240,8 +239,7 @@ export function SettingsWindow({
       onSettingsCommitted?.(nextSettings);
       setNotifyCfg((cur) => ({ ...cur, enabled: false }));
       setDeleteConfirmOpen(false);
-      setStatusBanner(msg.settings.saved);
-      setTimeout(() => setStatusBanner(null), 2500);
+      showSavedBanner();
     } finally {
       setDeleteBusy(false);
     }
@@ -262,8 +260,7 @@ export function SettingsWindow({
         });
     setSettings(next);
     onSettingsCommitted?.(next);
-    setStatusBanner(msg.settings.saved);
-    setTimeout(() => setStatusBanner(null), 2500);
+    showSavedBanner();
   };
 
   const handleClose = () => {
@@ -546,9 +543,9 @@ export function SettingsWindow({
             {currentItem.label}
           </h1>
           <div className="flex items-center gap-3">
-            {statusBanner && (
+            {statusSaved && (
               <span className="rounded-full border border-[#30d158]/30 bg-[#30d158]/15 px-3 py-1 text-xs font-medium text-[#30d158]">
-                {statusBanner}
+                {msg.settings.saved}
               </span>
             )}
             <button
@@ -776,9 +773,13 @@ export function SettingsWindow({
               <AppleGroup title={isBn ? "সাইজ ও মনিটর পজিশন" : "Size & Display Placement"}>
                 <div className="space-y-4 p-4">
                   <div>
-                    <div className="text-[13px] font-medium text-white">Scale Size</div>
+                    <div className="text-[13px] font-medium text-white">
+                      {isBn ? "আইল্যান্ডের আকার" : "Scale Size"}
+                    </div>
                     <div className="mt-0.5 text-[12px] text-[#8e8e93]">
-                      Adjust overall scale of the Dynamic Island
+                      {isBn
+                        ? "ডায়নামিক আইল্যান্ডের সামগ্রিক আকার নির্ধারণ করুন"
+                        : "Adjust overall scale of the Dynamic Island"}
                     </div>
                     <div className="mt-3 flex max-w-md rounded-lg border border-[#2c2c2e]/50 bg-[#141416] p-1">
                       {(["auto", "100", "115", "130", "150"] as const).map((s) => {
@@ -927,9 +928,11 @@ export function SettingsWindow({
                 <div className="divide-y divide-[#2c2c2e]/50">
                   <div className="flex items-center justify-between p-4">
                     <div>
-                      <div className="text-[13px] font-medium text-white">Island Shape</div>
+                      <div className="text-[13px] font-medium text-white">
+                        {isBn ? "আইল্যান্ডের ধরন" : "Island Shape"}
+                      </div>
                       <div className="text-[12px] text-[#8e8e93]">
-                        Attached top notch or floating pill
+                        {isBn ? "টপ নচ অথবা ভাসমান পিল" : "Attached top notch or floating pill"}
                       </div>
                     </div>
                     <div className="flex gap-2">
@@ -1645,8 +1648,12 @@ export function SettingsWindow({
               <AppleGroup title={isBn ? "নোটিফিকেশন ও প্রাইভেসি" : "Notification Popups & Preview"}>
                 <div className="divide-y divide-[#2c2c2e]/50">
                   <AppleRow
-                    label="Notification Popups"
-                    hint="Show live OS & browser toasts inside the Dynamic Island"
+                    label={isBn ? "নোটিফিকেশন পপআপ" : "Notification Popups"}
+                    hint={
+                      isBn
+                        ? "ডায়নামিক আইল্যান্ডে উইন্ডোজ ও ব্রাউজার টোস্ট দেখান"
+                        : "Show live OS & browser toasts inside the Dynamic Island"
+                    }
                   >
                     <AppleToggle
                       checked={notifyCfg.enabled}
