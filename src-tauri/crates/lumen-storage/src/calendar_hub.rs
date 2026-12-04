@@ -2007,7 +2007,8 @@ mod tests {
         .expect("legacy task");
         repo.add_calendar_event("Legacy Meeting", "2026-11-26T11:00:00Z")
             .expect("legacy event");
-        repo.add_reminder("Legacy Alert", "2026-11-26T19:00:00Z", 10)
+        let legacy_reminder_at = (Utc::now() + Duration::hours(2)).to_rfc3339();
+        repo.add_reminder("Legacy Alert", &legacy_reminder_at, 10)
             .expect("legacy reminder");
         repo.with_connection(|conn| {
             conn.execute(
