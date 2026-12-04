@@ -1253,7 +1253,9 @@ mod win32 {
             CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
             CoUninitialize,
         };
-        use windows::Win32::System::Variant::VARIANT;
+        use windows::Win32::System::Variant::{
+            VARIANT, VARIANT_0, VARIANT_0_0, VARIANT_0_0_0, VT_BSTR, VT_I4, VariantClear,
+        };
         use windows::Win32::UI::Accessibility::{
             CUIAutomation, IUIAutomation, IUIAutomationInvokePattern, IUIAutomationTogglePattern,
             ToggleState_On, TreeScope_Children, TreeScope_Descendants, UIA_ButtonControlTypeId,
@@ -1272,12 +1274,41 @@ mod win32 {
                 let mut toggled_to: Option<bool> = None;
                 if let Ok(uia) = uia_res {
                     send_win_chord(chord_vk);
-                    let cond_var = VARIANT::from(UIA_ButtonControlTypeId.0);
-                    let shell_class_var = VARIANT::from(BSTR::from("Windows.UI.Core.CoreWindow"));
-                    if let (Ok(btn_cond), Ok(shell_cond)) = (
+                    let mut cond_var = VARIANT {
+                        Anonymous: VARIANT_0 {
+                            Anonymous: std::mem::ManuallyDrop::new(VARIANT_0_0 {
+                                vt: VT_I4,
+                                wReserved1: 0,
+                                wReserved2: 0,
+                                wReserved3: 0,
+                                Anonymous: VARIANT_0_0_0 {
+                                    lVal: UIA_ButtonControlTypeId.0,
+                                },
+                            }),
+                        },
+                    };
+                    let mut shell_class_var = VARIANT {
+                        Anonymous: VARIANT_0 {
+                            Anonymous: std::mem::ManuallyDrop::new(VARIANT_0_0 {
+                                vt: VT_BSTR,
+                                wReserved1: 0,
+                                wReserved2: 0,
+                                wReserved3: 0,
+                                Anonymous: VARIANT_0_0_0 {
+                                    bstrVal: std::mem::ManuallyDrop::new(BSTR::from(
+                                        "Windows.UI.Core.CoreWindow",
+                                    )),
+                                },
+                            }),
+                        },
+                    };
+                    let conditions = (
                         uia.CreatePropertyCondition(UIA_ControlTypePropertyId, &cond_var),
                         uia.CreatePropertyCondition(UIA_ClassNamePropertyId, &shell_class_var),
-                    ) {
+                    );
+                    let _ = VariantClear(&mut cond_var);
+                    let _ = VariantClear(&mut shell_class_var);
+                    if let (Ok(btn_cond), Ok(shell_cond)) = conditions {
                         for _attempt in 0..16 {
                             std::thread::sleep(std::time::Duration::from_millis(30));
                             let Ok(root) = uia.GetRootElement() else {
@@ -1304,11 +1335,11 @@ mod win32 {
                                     };
                                     let name = el
                                         .CurrentName()
-                                        .map(|b| b.to_string().to_lowercase())
+                                        .map(|b| b.display().to_string().to_lowercase())
                                         .unwrap_or_default();
                                     let auto_id = el
                                         .CurrentAutomationId()
-                                        .map(|b| b.to_string().to_lowercase())
+                                        .map(|b| b.display().to_string().to_lowercase())
                                         .unwrap_or_default();
                                     let is_match = match_names.iter().any(|needle| {
                                         let n = needle.to_lowercase();
@@ -2308,10 +2339,10 @@ mod win32 {
         let locator = Geolocator::new().map_err(|e| format!("Geolocator init failed: {e}"))?;
         let _ = locator.SetDesiredAccuracy(PositionAccuracy::Default);
         let max_age = TimeSpan {
-            Duration: 10 * 60 * 10_000_000,
+            duration: 10 * 60 * 10_000_000,
         };
         let timeout = TimeSpan {
-            Duration: 5 * 10_000_000,
+            duration: 5 * 10_000_000,
         };
         let pos = locator
             .GetGeopositionAsyncWithAgeAndTimeout(max_age, timeout)

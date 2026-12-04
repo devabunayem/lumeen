@@ -1704,17 +1704,20 @@ mod platform {
                 .map(|tl| {
                     let start = tl
                         .StartTime()
-                        .map(|d| (d.Duration.max(0) / 10_000) as u64)
+                        .map(|d| (d.duration.max(0) / 10_000) as u64)
                         .unwrap_or(0);
                     let pos = tl
                         .Position()
-                        .map(|d| (d.Duration.max(0) / 10_000) as u64)
+                        .map(|d| (d.duration.max(0) / 10_000) as u64)
                         .unwrap_or(0);
                     let end = tl
                         .EndTime()
-                        .map(|d| (d.Duration.max(0) / 10_000) as u64)
+                        .map(|d| (d.duration.max(0) / 10_000) as u64)
                         .unwrap_or(0);
-                    let updated_ut = tl.LastUpdatedTime().map(|dt| dt.UniversalTime).unwrap_or(0);
+                    let updated_ut = tl
+                        .LastUpdatedTime()
+                        .map(|dt| dt.universal_time)
+                        .unwrap_or(0);
                     interpolate_smtc_position_ms(pos, start, end, is_playing, updated_ut, now_ft)
                 })
                 .unwrap_or((0, 0));
@@ -1858,7 +1861,7 @@ mod platform {
             .TryChangePlaybackPositionAsync(ticks)
             .map_err(|e| format!("SMTC seek failed: {e}"))?;
         let _ = op.join();
-        let _ = TimeSpan { Duration: ticks };
+        let _ = TimeSpan { duration: ticks };
         Ok(())
     }
 }
