@@ -32,4 +32,4 @@ Evidence: [`qa/evidence/env/release-hashes.txt`](./evidence/env/release-hashes.t
 - **Node / pnpm:** `v24.21.0` / `pnpm 12.23.0`
 - **Windows Sandbox:** Available (`C:\Windows\System32\WindowsSandbox.exe` = `True`)
 - **Network Capture:** `pktmon` available (`True`)
-- **Security Scanners:** `cargo-audit` (`False`), `cargo-deny` (`False`), `gitleaks` (`False`) — `pnpm audit` available natively.
+- **Security Scanners:** `cargo-audit` (`True`), `cargo-deny` (`True`), `gitleaks` (`False` — not found on disk/PATH) — `pnpm audit` available natively.

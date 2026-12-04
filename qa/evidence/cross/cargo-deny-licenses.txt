@@ -1,0 +1,464 @@
+﻿cargo : 2026-12-04 10:54:22 [WARN] unable to find a config path, falling back to default config
+At line:1 char:122
++ ... } catch {}; cargo deny --manifest-path src-tauri\Cargo.toml list -f t ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-12-04 10:5... default config:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+crate	0BSD	Apache-2.0	Apache-2.0 WITH LLVM-exception	BSD-3-Clause	CC0-1.0	ISC	LGPL-2.1-or-later	MIT	MIT-0	MPL-2.0	Unicode-3.0	Unlicense	Zlib
+adhan@0.2.0		X											
+adler2@2.0.1	X	X						X					
+aes@0.9.4		X						X					
+aho-corasick@1.1.5								X				X	
+alloc-no-stdlib@3.0.0				X									
+alloc-stdlib@0.3.0				X									
+android_system_properties@0.1.6		X						X					
+anyhow@1.0.105		X						X					
+apple-native-keyring-store@1.0.3		X						X					
+async-broadcast@0.7.2		X						X					
+async-channel@2.5.0		X						X					
+async-executor@1.14.0		X						X					
+async-io@2.6.0		X						X					
+async-lock@3.4.2		X						X					
+async-process@2.5.0		X						X					
+async-recursion@1.2.0		X						X					
+async-signal@0.2.14		X						X					
+async-task@4.7.1		X						X					
+async-trait@0.1.92		X						X					
+atk@0.19.0								X					
+atk-sys@0.19.0								X					
+atomic-waker@1.1.2		X						X					
+autocfg@1.5.1		X						X					
+base64@0.21.7		X						X					
+base64@0.23.1		X						X					
+bit-set@0.11.1		X						X					
+bit-vec@0.10.2		X						X					
+bitflags@2.13.2		X						X					
+block-buffer@0.12.1		X						X					
+block-padding@0.4.2		X						X					
+block2@0.6.2								X					
+blocking@1.7.0		X						X					
+brotli@9.1.3				X				X					
+brotli-decompressor@6.4.0				X				X					
+bumpalo@3.20.4		X						X					
+bytemuck@1.25.2		X						X					X
+byteorder@1.5.0								X				X	
+bytes@1.12.2								X					
+cairo-rs@0.22.11								X					
+cairo-sys-rs@0.22.9								X					
+camino@1.2.6		X						X					
+cargo-platform@0.3.3		X						X					
+cargo_metadata@0.23.1								X					
+cargo_toml@1.0.1		X						X					
+cbc@0.2.1		X						X					
+cc@1.11.3		X						X					
+cesu8@1.1.0		X						X					
+cfb@0.14.0								X					
+cfg-expr@0.20.11		X						X					
+cfg-if@1.0.5		X						X					
+chrono@0.4.45		X						X					
+cipher@0.5.2		X						X					
+cmov@0.5.4		X						X					
+combine@4.6.9								X					
+concurrent-queue@2.5.0		X						X					
+const-oid@0.10.3		X						X					
+cookie@0.18.3		X						X					
+core-foundation@0.10.1		X						X					
+core-foundation-sys@0.8.7		X						X					
+core-graphics@0.25.0		X						X					
+core-graphics-types@0.2.0		X						X					
+cpubits@0.1.1		X						X					
+cpufeatures@0.3.1		X						X					
+crc32fast@1.5.6		X						X					
+crossbeam-channel@0.5.17		X						X					
+crossbeam-utils@0.8.23		X						X					
+crypto-common@0.2.2		X						X					
+cssparser@0.38.0										X			
+cssparser-macros@0.7.1										X			
+ctor@1.0.14		X						X					
+ctutils@0.4.8		X						X					
+darling@0.24.1								X					
+darling_core@0.24.1								X					
+darling_macro@0.24.1								X					
+dbus@0.9.12		X						X					
+deranged@0.5.9		X						X					
+derive_more@2.1.1								X					
+derive_more-impl@2.1.1								X					
+digest@0.11.3		X						X					
+dirs@7.0.0		X						X					
+dirs-sys@0.5.0		X						X					
+dispatch2@0.3.1		X						X					X
+displaydoc@0.2.7		X						X					
+dlopen2@0.8.2								X					
+dlopen2_derive@0.4.3								X					
+dom_query@0.30.0								X					
+dpi@0.1.2		X						X					
+dtoa@1.0.11		X						X					
+dtoa-short@0.3.5										X			
+dunce@1.0.5		X			X				X				
+dyn-clone@1.0.20		X						X					
+embed-resource@3.0.12								X					
+embed_plist@1.2.2		X						X					
+endi@1.1.1								X					
+enumflags2@0.7.12		X						X					
+enumflags2_derive@0.7.12		X						X					
+equivalent@1.0.3		X						X					
+erased-serde@0.4.11		X						X					
+errno@0.3.14		X						X					
+event-listener@5.4.2		X						X					
+event-listener-strategy@0.5.4		X						X					
+fallible-iterator@0.3.0		X						X					
+fallible-streaming-iterator@0.1.9		X						X					
+fastrand@2.5.0		X						X					
+fdeflate@0.3.7		X						X					
+field-offset@0.3.6		X						X					
+find-msvc-tools@0.1.15		X						X					
+flate2@1.1.11		X						X					
+fnv@1.0.7		X						X					
+foldhash@0.2.0													X
+foreign-types@0.5.0		X						X					
+foreign-types-macros@0.2.4		X						X					
+foreign-types-shared@0.3.1		X						X					
+form_urlencoded@1.2.3		X						X					
+futures-channel@0.3.34		X						X					
+futures-core@0.3.34		X						X					
+futures-executor@0.3.34		X						X					
+futures-io@0.3.34		X						X					
+futures-lite@2.6.1		X						X					
+futures-macro@0.3.34		X						X					
+futures-sink@0.3.34		X						X					
+futures-task@0.3.34		X						X					
+futures-util@0.3.34		X						X					
+gdk@0.19.0								X					
+gdk-pixbuf@0.22.11								X					
+gdk-pixbuf-sys@0.22.9								X					
+gdk-sys@0.19.0								X					
+gdkwayland-sys@0.19.0								X					
+gdkx11@0.19.0								X					
+gdkx11-sys@0.19.0								X					
+getrandom@0.3.4		X						X					
+getrandom@0.4.3		X						X					
+gio@0.22.11								X					
+gio-sys@0.22.11								X					
+glib@0.22.11								X					
+glib-macros@0.22.11								X					
+glib-sys@0.22.11								X					
+glob@0.3.4		X						X					
+gobject-sys@0.22.9								X					
+gtk@0.19.0								X					
+gtk-sys@0.19.0								X					
+gtk3-macros@0.19.0								X					
+hashbrown@0.17.2		X						X					
+hashlink@0.12.2		X						X					
+heck@0.5.0		X						X					
+hermit-abi@0.5.3		X						X					
+hex@0.4.3		X						X					
+hkdf@0.13.0		X						X					
+hmac@0.13.0		X						X					
+html5ever@0.40.1		X						X					
+http@1.5.0		X						X					
+http-body@1.1.0								X					
+http-body-util@0.1.5								X					
+httparse@1.10.1		X						X					
+hybrid-array@0.4.15		X						X					
+hyper@1.13.0								X					
+hyper-util@0.1.21								X					
+iana-time-zone@0.1.65		X						X					
+iana-time-zone-haiku@0.1.2		X						X					
+ico@0.6.0								X					
+icu_collections@2.4.0											X		
+icu_locale_core@2.4.0											X		
+icu_normalizer@2.4.0											X		
+icu_normalizer_data@2.4.0											X		
+icu_properties@2.4.0											X		
+icu_properties_data@2.4.0											X		
+icu_provider@2.4.0											X		
+ident_case@1.0.1		X						X					
+idna@1.1.0		X						X					
+idna_adapter@1.2.2		X						X					
+indexmap@2.14.2		X						X					
+infer@0.22.0								X					
+inout@0.2.6		X						X					
+ipnet@2.12.2		X						X					
+itoa@1.0.19		X						X					
+javascriptcore-rs@2.0.0								X					
+javascriptcore-rs-sys@2.0.0								X					
+jni@0.21.1		X						X					
+jni-sys@0.3.1		X						X					
+jni-sys@0.4.1		X						X					
+jni-sys-macros@0.4.1		X						X					
+js-sys@0.3.107		X						X					
+json-patch@5.0.0		X						X					
+jsonptr@0.8.2		X						X					
+keyboard-types@0.8.3		X						X					
+keyring@4.2.0		X						X					
+keyring-core@1.1.0		X						X					
+libappindicator@0.10.0		X						X					
+libappindicator-sys@0.10.0		X						X					
+libc@0.2.191		X						X					
+libdbus-sys@0.2.7		X						X					
+libloading@0.9.1						X							
+libredox@0.1.25								X					
+libsqlite3-sys@0.40.0								X					
+link-section@0.19.4		X						X					
+linux-raw-sys@0.12.1		X	X					X					
+litemap@0.8.3											X		
+lock_api@0.4.14		X						X					
+log@0.4.35		X						X					
+lumen@1.0.0								X					
+lumen-core@1.0.0								X					
+lumen-media@1.0.0								X					
+lumen-notify@1.0.0								X					
+lumen-plugins@1.0.0								X					
+lumen-prayer@1.0.0								X					
+lumen-storage@1.0.0								X					
+lumen-sync@1.0.0								X					
+lumen-windows@1.0.0								X					
+markup5ever@0.40.0		X						X					
+memchr@2.8.3								X				X	
+memoffset@0.9.1								X					
+mime@0.3.18		X						X					
+miniz_oxide@0.8.9		X						X					X
+miniz_oxide@0.9.1		X						X					X
+mio@1.2.5								X					
+muda@0.22.0		X						X					
+ndk@0.9.0		X						X					
+ndk-context@0.1.1		X						X					
+ndk-sys@0.6.0+11769913		X						X					
+new_debug_unreachable@1.0.6								X					
+num@0.4.3		X						X					
+num-bigint@0.4.8		X						X					
+num-complex@0.4.6		X						X					
+num-conv@0.2.2		X						X					
+num-integer@0.1.47		X						X					
+num-iter@0.1.46		X						X					
+num-rational@0.4.2		X						X					
+num-traits@0.2.19		X						X					
+num_enum@0.7.6		X		X				X					
+num_enum_derive@0.7.6		X		X				X					
+objc2@0.6.5								X					
+objc2-app-kit@0.3.2		X						X					X
+objc2-cloud-kit@0.3.2		X						X					X
+objc2-core-data@0.3.2		X						X					X
+objc2-core-foundation@0.3.2		X						X					X
+objc2-core-graphics@0.3.2		X						X					X
+objc2-core-image@0.3.2		X						X					X
+objc2-core-location@0.3.2		X						X					X
+objc2-core-text@0.3.2		X						X					X
+objc2-encode@4.1.0								X					
+objc2-exception-helper@0.1.1		X						X					X
+objc2-foundation@0.3.2								X					
+objc2-quartz-core@0.3.2		X						X					X
+objc2-ui-kit@0.3.2		X						X					X
+objc2-user-notifications@0.3.2		X						X					X
+objc2-web-kit@0.3.2		X						X					X
+once_cell@1.21.4		X						X					
+option-ext@0.2.0										X			
+ordered-stream@0.2.0		X						X					
+pango@0.22.9								X					
+pango-sys@0.22.11								X					
+parking@2.2.1		X						X					
+parking_lot@0.12.5		X						X					
+parking_lot_core@0.9.12		X						X					
+percent-encoding@2.3.2		X						X					
+phf@0.14.0								X					
+phf_codegen@0.14.0								X					
+phf_generator@0.14.0								X					
+phf_macros@0.14.0								X					
+phf_shared@0.14.0								X					
+pin-project-lite@0.2.18		X						X					
+piper@0.2.5		X						X					
+pkg-config@0.3.34		X						X					
+plist@1.10.4								X					
+png@0.18.1		X						X					
+polling@3.11.0		X						X					
+potential_utf@0.1.6											X		
+powerfmt@0.2.1		X						X					
+precomputed-hash@0.1.1								X					
+proc-macro-crate@3.5.0		X						X					
+proc-macro2@1.0.107		X						X					
+quick-xml@0.42.0								X					
+quote@1.0.47		X						X					
+r-efi@5.3.0		X					X	X					
+r-efi@6.0.0		X					X	X					
+raw-window-handle@0.6.2		X						X					X
+redox_syscall@0.5.18								X					
+redox_users@0.5.3								X					
+regex@1.13.2		X						X					
+regex-automata@0.4.19		X						X					
+regex-syntax@0.8.12		X						X					
+reqwest@0.13.5		X						X					
+rsqlite-vfs@0.2.0								X					
+rusqlite@0.43.0								X					
+rustc-hash@2.1.3		X						X					
+rustc_version@0.4.1		X						X					
+rustix@1.1.5		X	X					X					
+rustversion@1.0.23		X						X					
+same-file@1.0.6								X				X	
+schemars@0.8.22								X					
+schemars_derive@0.8.22								X					
+scopeguard@1.2.0		X						X					
+secret-service@5.2.0		X						X					
+security-framework@3.7.0		X						X					
+security-framework-sys@2.17.0		X						X					
+selectors@0.41.0										X			
+semver@1.0.28		X						X					
+serde@1.0.229		X						X					
+serde-untagged@0.1.9		X						X					
+serde_core@1.0.229		X						X					
+serde_derive@1.0.229		X						X					
+serde_derive_internals@0.29.1		X						X					
+serde_json@1.0.154		X						X					
+serde_repr@0.1.21		X						X					
+serde_spanned@1.1.3		X						X					
+serde_with@3.25.0		X						X					
+serde_with_macros@3.25.0		X						X					
+serialize-to-javascript@0.1.2		X						X					
+serialize-to-javascript-impl@0.1.2		X						X					
+servo_arc@0.5.0		X						X					
+sha2@0.11.1		X						X					
+shlex@2.0.1		X						X					
+signal-hook-registry@1.4.8		X						X					
+simd-adler32@0.3.10								X					
+siphasher@1.0.4		X						X					
+slab@0.4.12								X					
+smallvec@1.16.6		X						X					
+socket2@0.6.5		X						X					
+softbuffer@0.4.8		X						X					
+soup3@0.9.0								X					
+soup3-sys@0.9.0								X					
+sqlite-wasm-rs@0.6.3								X					
+stable_deref_trait@1.2.1		X						X					
+static_vcruntime@3.0.0		X						X					X
+string_cache@0.11.0		X						X					
+string_cache_codegen@0.11.2		X						X					
+strsim@0.11.1								X					
+swift-rs@1.0.9		X						X					
+syn@2.0.119		X						X					
+syn@3.0.10		X						X					
+sync_wrapper@1.0.2		X											
+synstructure@0.14.0								X					
+system-deps@7.0.8		X						X					
+system-deps@9.0.1		X						X					
+tao@0.38.0		X											
+tao-macros@0.1.4		X						X					
+target-lexicon@0.13.5			X										
+tauri@2.13.0		X						X					
+tauri-build@2.8.0		X						X					
+tauri-codegen@2.8.0		X						X					
+tauri-macros@2.8.0		X						X					
+tauri-runtime@2.13.0		X						X					
+tauri-runtime-wry@2.13.0		X						X					
+tauri-utils@2.11.0		X						X					
+tauri-winres@0.3.7								X					
+tempfile@3.27.0		X						X					
+tendril@0.5.1		X						X					
+thiserror@1.0.69		X						X					
+thiserror@2.0.21		X						X					
+thiserror-impl@1.0.69		X						X					
+thiserror-impl@2.0.21		X						X					
+time@0.3.55		X						X					
+time-core@0.1.9		X						X					
+time-macros@0.2.32		X						X					
+tinystr@0.8.5											X		
+tokio@1.54.1								X					
+tokio-util@0.7.20								X					
+toml@1.2.2+spec-1.1.0		X						X					
+toml_datetime@1.1.3+spec-1.1.0		X						X					
+toml_edit@0.25.20+spec-1.1.0		X						X					
+toml_parser@1.1.6+spec-1.1.0		X						X					
+toml_writer@1.2.0+spec-1.1.0		X						X					
+tower@0.5.3								X					
+tower-http@0.6.11								X					
+tower-layer@0.3.3								X					
+tower-service@0.3.3								X					
+tracing@0.1.44								X					
+tracing-attributes@0.1.31								X					
+tracing-core@0.1.36								X					
+tray-icon@0.27.0		X						X					
+try-lock@0.2.5								X					
+typeid@1.0.3		X						X					
+typenum@1.20.1		X						X					
+uds_windows@1.2.1								X					
+unicode-ident@1.0.27		X						X			X		
+unicode-segmentation@1.13.3		X						X					
+url@2.5.9		X						X					
+urlpattern@0.6.0								X					
+utf8_iter@1.1.0		X						X					
+utf_types@1.0.0		X						X					
+uuid@1.29.3		X						X					
+vcpkg@0.2.15		X						X					
+version-compare@0.2.1								X					
+version_check@0.9.5		X						X					
+vswhom@0.1.0								X					
+vswhom-sys@0.1.3								X					
+walkdir@2.5.1								X				X	
+want@0.3.2								X					
+wasi@0.11.1+wasi-snapshot-preview1		X	X					X					
+wasip2@1.0.4+wasi-0.2.12		X	X					X					
+wasm-bindgen@0.2.130		X						X					
+wasm-bindgen-futures@0.4.80		X						X					
+wasm-bindgen-macro@0.2.130		X						X					
+wasm-bindgen-macro-support@0.2.130		X						X					
+wasm-bindgen-shared@0.2.130		X						X					
+wasm-streams@0.5.0		X						X					
+web-sys@0.3.107		X						X					
+web-time@1.1.0		X						X					
+web_atoms@0.3.0		X						X					
+webkit2gtk@3.0.0								X					
+webkit2gtk-sys@3.0.0								X					
+webview2-com@0.39.1								X					
+webview2-com-macros@0.8.1								X					
+webview2-com-sys@0.39.1								X					
+winapi@0.3.9		X						X					
+winapi-i686-pc-windows-gnu@0.4.0		X						X					
+winapi-util@0.1.11								X				X	
+winapi-x86_64-pc-windows-gnu@0.4.0		X						X					
+window-vibrancy@0.8.1		X						X					
+windows@0.62.2		X						X					
+windows-collections@0.3.2		X						X					
+windows-core@0.62.2		X						X					
+windows-future@0.3.2		X						X					
+windows-implement@0.60.2		X						X					
+windows-interface@0.59.3		X						X					
+windows-link@0.2.1		X						X					
+windows-native-keyring-store@1.1.0		X						X					
+windows-numerics@0.3.1		X						X					
+windows-result@0.4.1		X						X					
+windows-strings@0.5.1		X						X					
+windows-sys@0.45.0		X						X					
+windows-sys@0.61.2		X						X					
+windows-targets@0.42.2		X						X					
+windows-threading@0.2.1		X						X					
+windows-version@0.1.7		X						X					
+windows_aarch64_gnullvm@0.42.2		X						X					
+windows_aarch64_msvc@0.42.2		X						X					
+windows_i686_gnu@0.42.2		X						X					
+windows_i686_msvc@0.42.2		X						X					
+windows_x86_64_gnu@0.42.2		X						X					
+windows_x86_64_gnullvm@0.42.2		X						X					
+windows_x86_64_msvc@0.42.2		X						X					
+winnow@1.0.5								X					
+winreg@0.56.0								X					
+wit-bindgen@0.57.1		X	X					X					
+writeable@0.6.4											X		
+wry@0.58.2		X						X					
+x11@2.21.0								X					
+x11-dl@2.21.0								X					
+yoke@0.8.4											X		
+yoke-derive@0.8.4											X		
+zbus@5.19.0								X					
+zbus-secret-service-keyring-store@1.0.1		X						X					
+zbus_macros@5.19.0								X					
+zbus_names@4.3.4								X					
+zcheapstr@1.4.0								X					
+zerofrom@0.1.8											X		
+zerofrom-derive@0.1.8											X		
+zeroize@1.9.2		X						X					
+zerotrie@0.2.5											X		
+zerovec@0.11.9											X		
+zerovec-derive@0.11.7											X		
+zmij@1.0.23								X					
+zvariant@5.15.0								X					
+zvariant_derive@5.15.0								X					
+zvariant_utils@4.2.0								X					

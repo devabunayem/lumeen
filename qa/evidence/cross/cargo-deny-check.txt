@@ -1,0 +1,1475 @@
+﻿cargo : 2026-12-04 10:54:47 [WARN] unable to find a config path, falling back to default config
+At line:1 char:288
++ ... STEXITCODE; cargo deny --manifest-path src-tauri\Cargo.toml check adv ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-12-04 10:5... default config:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+warning[duplicate]: found 2 duplicate entries for crate 'base64'
+   ┌─ D:\Real client project\Personal Project\Lumen\src-tauri/Cargo.lock:24:1
+   │  
+24 │ ╭ base64 0.21.7 registry+https://github.com/rust-lang/crates.io-index
+25 │ │ base64 0.23.1 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰───────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ base64 v0.21.7
+     └── swift-rs v1.0.9
+         ├── tauri v2.13.0
+         │   └── lumen v1.0.0
+         └── tauri-utils v2.11.0
+             ├── tauri v2.13.0 (*)
+             ├── tauri-build v2.8.0
+             │   ├── (build) lumen v1.0.0 (*)
+             │   └── (build) tauri v2.13.0 (*)
+             ├── tauri-codegen v2.8.0
+             │   └── tauri-macros v2.8.0
+             │       └── tauri v2.13.0 (*)
+             ├── tauri-macros v2.8.0 (*)
+             ├── tauri-runtime v2.13.0
+             │   ├── tauri v2.13.0 (*)
+             │   └── tauri-runtime-wry v2.13.0
+             │       └── tauri v2.13.0 (*)
+             └── tauri-runtime-wry v2.13.0 (*)
+   ├ base64 v0.23.1
+     ├── hyper-util v0.1.21
+     │   └── reqwest v0.13.5
+     │       └── tauri v2.13.0
+     │           └── lumen v1.0.0
+     ├── lumen-media v1.0.0
+     │   └── lumen v1.0.0 (*)
+     ├── lumen-notify v1.0.0
+     │   └── lumen v1.0.0 (*)
+     ├── plist v1.10.4
+     │   ├── tauri v2.13.0 (*)
+     │   ├── tauri-codegen v2.8.0
+     │   │   └── tauri-macros v2.8.0
+     │   │       └── tauri v2.13.0 (*)
+     │   └── tauri-utils v2.11.0
+     │       ├── tauri v2.13.0 (*)
+     │       ├── tauri-build v2.8.0
+     │       │   ├── (build) lumen v1.0.0 (*)
+     │       │   └── (build) tauri v2.13.0 (*)
+     │       ├── tauri-codegen v2.8.0 (*)
+     │       ├── tauri-macros v2.8.0 (*)
+     │       ├── tauri-runtime v2.13.0
+     │       │   ├── tauri v2.13.0 (*)
+     │       │   └── tauri-runtime-wry v2.13.0
+     │       │       └── tauri v2.13.0 (*)
+     │       └── tauri-runtime-wry v2.13.0 (*)
+     ├── reqwest v0.13.5 (*)
+     ├── tauri-codegen v2.8.0 (*)
+     └── wry v0.58.2
+         └── tauri-runtime-wry v2.13.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'getrandom'
+    ┌─ D:\Real client project\Personal Project\Lumen\src-tauri/Cargo.lock:131:1
+    │  
+131 │ ╭ getrandom 0.3.4 registry+https://github.com/rust-lang/crates.io-index
+132 │ │ getrandom 0.4.3 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰─────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ getrandom v0.3.4
+      └── tauri v2.13.0
+          └── lumen v1.0.0
+    ├ getrandom v0.4.3
+      ├── secret-service v5.2.0
+      │   └── zbus-secret-service-keyring-store v1.0.1
+      │       └── keyring v4.2.0
+      │           └── lumen-sync v1.0.0
+      │               └── lumen v1.0.0
+      ├── tempfile v3.27.0
+      │   └── uds_windows v1.2.1
+      │       └── zbus v5.19.0
+      │           ├── secret-service v5.2.0 (*)
+      │           └── zbus-secret-service-keyring-store v1.0.1 (*)
+      └── uuid v1.29.3
+          ├── cfb v0.14.0
+          │   └── infer v0.22.0
+          │       └── tauri-utils v2.11.0
+          │           ├── tauri v2.13.0
+          │           │   └── lumen v1.0.0 (*)
+          │           ├── tauri-build v2.8.0
+          │           │   ├── (build) lumen v1.0.0 (*)
+          │           │   └── (build) tauri v2.13.0 (*)
+          │           ├── tauri-codegen v2.8.0
+          │           │   └── tauri-macros v2.8.0
+          │           │       └── tauri v2.13.0 (*)
+          │           ├── tauri-macros v2.8.0 (*)
+          │           ├── tauri-runtime v2.13.0
+          │           │   ├── tauri v2.13.0 (*)
+          │           │   └── tauri-runtime-wry v2.13.0
+          │           │       └── tauri v2.13.0 (*)
+          │           └── tauri-runtime-wry v2.13.0 (*)
+          ├── schemars v0.8.22
+          │   └── tauri-utils v2.11.0 (*)
+          ├── tauri-codegen v2.8.0 (*)
+          ├── tauri-utils v2.11.0 (*)
+          └── zbus v5.19.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'miniz_oxide'
+    ┌─ D:\Real client project\Personal Project\Lumen\src-tauri/Cargo.lock:213:1
+    │  
+213 │ ╭ miniz_oxide 0.8.9 registry+https://github.com/rust-lang/crates.io-index
+214 │ │ miniz_oxide 0.9.1 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ miniz_oxide v0.8.9
+      └── png v0.18.1
+          ├── ico v0.6.0
+          │   └── tauri-codegen v2.8.0
+          │       └── tauri-macros v2.8.0
+          │           └── tauri v2.13.0
+          │               └── lumen v1.0.0
+          ├── muda v0.22.0
+          │   ├── tauri v2.13.0 (*)
+          │   └── tray-icon v0.27.0
+          │       └── tauri v2.13.0 (*)
+          ├── tauri-codegen v2.8.0 (*)
+          └── tray-icon v0.27.0 (*)
+    ├ miniz_oxide v0.9.1
+      └── flate2 v1.1.11
+          └── png v0.18.1
+              ├── ico v0.6.0
+              │   └── tauri-codegen v2.8.0
+              │       └── tauri-macros v2.8.0
+              │           └── tauri v2.13.0
+              │               └── lumen v1.0.0
+              ├── muda v0.22.0
+              │   ├── tauri v2.13.0 (*)
+              │   └── tray-icon v0.27.0
+              │       └── tauri v2.13.0 (*)
+              ├── tauri-codegen v2.8.0 (*)
+              └── tray-icon v0.27.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'r-efi'
+    ┌─ D:\Real client project\Personal Project\Lumen\src-tauri/Cargo.lock:274:1
+    │  
+274 │ ╭ r-efi 5.3.0 registry+https://github.com/rust-lang/crates.io-index
+275 │ │ r-efi 6.0.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰─────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ r-efi v5.3.0
+      └── getrandom v0.3.4
+          └── tauri v2.13.0
+              └── lumen v1.0.0
+    ├ r-efi v6.0.0
+      └── getrandom v0.4.3
+          ├── secret-service v5.2.0
+          │   └── zbus-secret-service-keyring-store v1.0.1
+          │       └── keyring v4.2.0
+          │           └── lumen-sync v1.0.0
+          │               └── lumen v1.0.0
+          ├── tempfile v3.27.0
+          │   └── uds_windows v1.2.1
+          │       └── zbus v5.19.0
+          │           ├── secret-service v5.2.0 (*)
+          │           └── zbus-secret-service-keyring-store v1.0.1 (*)
+          └── uuid v1.29.3
+              ├── cfb v0.14.0
+              │   └── infer v0.22.0
+              │       └── tauri-utils v2.11.0
+              │           ├── tauri v2.13.0
+              │           │   └── lumen v1.0.0 (*)
+              │           ├── tauri-build v2.8.0
+              │           │   ├── (build) lumen v1.0.0 (*)
+              │           │   └── (build) tauri v2.13.0 (*)
+              │           ├── tauri-codegen v2.8.0
+              │           │   └── tauri-macros v2.8.0
+              │           │       └── tauri v2.13.0 (*)
+              │           ├── tauri-macros v2.8.0 (*)
+              │           ├── tauri-runtime v2.13.0
+              │           │   ├── tauri v2.13.0 (*)
+              │           │   └── tauri-runtime-wry v2.13.0
+              │           │       └── tauri v2.13.0 (*)
+              │           └── tauri-runtime-wry v2.13.0 (*)
+              ├── schemars v0.8.22
+              │   └── tauri-utils v2.11.0 (*)
+              ├── tauri-codegen v2.8.0 (*)
+              ├── tauri-utils v2.11.0 (*)
+              └── zbus v5.19.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'syn'
+    ┌─ D:\Real client project\Personal Project\Lumen\src-tauri/Cargo.lock:329:1
+    │  
+329 │ ╭ syn 2.0.119 registry+https://github.com/rust-lang/crates.io-index
+330 │ │ syn 3.0.10 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ syn v2.0.119
+      ├── derive_more-impl v2.1.1
+      │   └── derive_more v2.1.1
+      │       └── selectors v0.41.0
+      │           └── dom_query v0.30.0
+      │               ├── tauri-utils v2.11.0
+      │               │   ├── tauri v2.13.0
+      │               │   │   └── lumen v1.0.0
+      │               │   ├── tauri-build v2.8.0
+      │               │   │   ├── (build) lumen v1.0.0 (*)
+      │               │   │   └── (build) tauri v2.13.0 (*)
+      │               │   ├── tauri-codegen v2.8.0
+      │               │   │   └── tauri-macros v2.8.0
+      │               │   │       └── tauri v2.13.0 (*)
+      │               │   ├── tauri-macros v2.8.0 (*)
+      │               │   ├── tauri-runtime v2.13.0
+      │               │   │   ├── tauri v2.13.0 (*)
+      │               │   │   └── tauri-runtime-wry v2.13.0
+      │               │   │       └── tauri v2.13.0 (*)
+      │               │   └── tauri-runtime-wry v2.13.0 (*)
+      │               └── wry v0.58.2
+      │                   └── tauri-runtime-wry v2.13.0 (*)
+      ├── dlopen2_derive v0.4.3
+      │   └── dlopen2 v0.8.2
+      │       └── tao v0.38.0
+      │           └── tauri-runtime-wry v2.13.0 (*)
+      ├── enumflags2_derive v0.7.12
+      │   └── enumflags2 v0.7.12
+      │       ├── zbus v5.19.0
+      │       │   ├── secret-service v5.2.0
+      │       │   │   └── zbus-secret-service-keyring-store v1.0.1
+      │       │   │       └── keyring v4.2.0
+      │       │   │           └── lumen-sync v1.0.0
+      │       │   │               └── lumen v1.0.0 (*)
+      │       │   └── zbus-secret-service-keyring-store v1.0.1 (*)
+      │       └── zvariant v5.15.0
+      │           ├── zbus v5.19.0 (*)
+      │           ├── zbus_macros v5.19.0
+      │           │   └── zbus v5.19.0 (*)
+      │           └── zbus_names v4.3.4
+      │               ├── zbus v5.19.0 (*)
+      │               └── zbus_macros v5.19.0 (*)
+      ├── jni-sys-macros v0.4.1
+      │   └── jni-sys v0.4.1
+      │       └── jni-sys v0.3.1
+      │           ├── jni v0.21.1
+      │           │   ├── tao v0.38.0 (*)
+      │           │   ├── tauri v2.13.0 (*)
+      │           │   ├── tauri-runtime v2.13.0 (*)
+      │           │   ├── tauri-runtime-wry v2.13.0 (*)
+      │           │   └── wry v0.58.2 (*)
+      │           ├── ndk v0.9.0
+      │           │   ├── softbuffer v0.4.8
+      │           │   │   └── tauri-runtime-wry v2.13.0 (*)
+      │           │   ├── tao v0.38.0 (*)
+      │           │   └── wry v0.58.2 (*)
+      │           └── ndk-sys v0.6.0+11769913
+      │               ├── ndk v0.9.0 (*)
+      │               └── tao v0.38.0 (*)
+      ├── num_enum_derive v0.7.6
+      │   └── num_enum v0.7.6
+      │       └── ndk v0.9.0 (*)
+      ├── phf_macros v0.14.0
+      │   └── phf v0.14.0
+      │       ├── cssparser v0.38.0
+      │       │   ├── dom_query v0.30.0 (*)
+      │       │   └── selectors v0.41.0 (*)
+      │       ├── tauri-utils v2.11.0 (*)
+      │       └── web_atoms v0.3.0
+      │           └── markup5ever v0.40.0
+      │               └── html5ever v0.40.1
+      │                   └── dom_query v0.30.0 (*)
+      ├── schemars_derive v0.8.22
+      │   └── schemars v0.8.22
+      │       └── tauri-utils v2.11.0 (*)
+      ├── serde_derive_internals v0.29.1
+      │   └── schemars_derive v0.8.22 (*)
+      ├── serialize-to-javascript-impl v0.1.2
+      │   └── serialize-to-javascript v0.1.2
+      │       └── tauri v2.13.0 (*)
+      ├── tao-macros v0.1.4
+      │   ├── tao v0.38.0 (*)
+      │   └── wry v0.58.2 (*)
+      ├── tauri-codegen v2.8.0 (*)
+      ├── tauri-macros v2.8.0 (*)
+      ├── thiserror-impl v1.0.69
+      │   └── thiserror v1.0.69
+      │       ├── jni v0.21.1 (*)
+      │       └── ndk v0.9.0 (*)
+      ├── tracing-attributes v0.1.31
+      │   └── tracing v0.1.44
+      │       ├── hyper-util v0.1.21
+      │       │   └── reqwest v0.13.5
+      │       │       └── tauri v2.13.0 (*)
+      │       ├── softbuffer v0.4.8 (*)
+      │       └── zbus v5.19.0 (*)
+      ├── webview2-com-macros v0.8.1
+      │   └── webview2-com v0.39.1
+      │       ├── tauri v2.13.0 (*)
+      │       ├── tauri-runtime v2.13.0 (*)
+      │       ├── tauri-runtime-wry v2.13.0 (*)
+      │       └── wry v0.58.2 (*)
+      ├── windows-implement v0.60.2
+      │   └── windows-core v0.62.2
+      │       ├── iana-time-zone v0.1.65
+      │       │   └── chrono v0.4.45
+      │       │       ├── lumen v1.0.0 (*)
+      │       │       ├── lumen-core v1.0.0
+      │       │       │   └── lumen v1.0.0 (*)
+      │       │       ├── lumen-prayer v1.0.0
+      │       │       │   └── lumen v1.0.0 (*)
+      │       │       ├── lumen-storage v1.0.0
+      │       │       │   └── lumen v1.0.0 (*)
+      │       │       ├── lumen-sync v1.0.0 (*)
+      │       │       └── lumen-windows v1.0.0
+      │       │           └── lumen v1.0.0 (*)
+      │       ├── tao v0.38.0 (*)
+      │       ├── webview2-com v0.39.1 (*)
+      │       ├── webview2-com-sys v0.39.1
+      │       │   └── webview2-com v0.39.1 (*)
+      │       ├── windows v0.62.2
+      │       │   ├── lumen-media v1.0.0
+      │       │   │   └── lumen v1.0.0 (*)
+      │       │   ├── lumen-notify v1.0.0
+      │       │   │   └── lumen v1.0.0 (*)
+      │       │   ├── lumen-sync v1.0.0 (*)
+      │       │   ├── lumen-windows v1.0.0 (*)
+      │       │   ├── tao v0.38.0 (*)
+      │       │   ├── tauri v2.13.0 (*)
+      │       │   ├── tauri-runtime v2.13.0 (*)
+      │       │   ├── tauri-runtime-wry v2.13.0 (*)
+      │       │   ├── webview2-com v0.39.1 (*)
+      │       │   ├── webview2-com-sys v0.39.1 (*)
+      │       │   └── wry v0.58.2 (*)
+      │       ├── windows-collections v0.3.2
+      │       │   └── windows v0.62.2 (*)
+      │       ├── windows-future v0.3.2
+      │       │   └── windows v0.62.2 (*)
+      │       ├── windows-numerics v0.3.1
+      │       │   └── windows v0.62.2 (*)
+      │       └── wry v0.58.2 (*)
+      └── windows-interface v0.59.3
+          └── windows-core v0.62.2 (*)
+    ├ syn v3.0.10
+      ├── async-recursion v1.2.0
+      │   └── zbus v5.19.0
+      │       ├── secret-service v5.2.0
+      │       │   └── zbus-secret-service-keyring-store v1.0.1
+      │       │       └── keyring v4.2.0
+      │       │           └── lumen-sync v1.0.0
+      │       │               └── lumen v1.0.0
+      │       └── zbus-secret-service-keyring-store v1.0.1 (*)
+      ├── async-trait v0.1.92
+      │   └── zbus v5.19.0 (*)
+      ├── cssparser-macros v0.7.1
+      │   └── cssparser v0.38.0
+      │       ├── dom_query v0.30.0
+      │       │   ├── tauri-utils v2.11.0
+      │       │   │   ├── tauri v2.13.0
+      │       │   │   │   └── lumen v1.0.0 (*)
+      │       │   │   ├── tauri-build v2.8.0
+      │       │   │   │   ├── (build) lumen v1.0.0 (*)
+      │       │   │   │   └── (build) tauri v2.13.0 (*)
+      │       │   │   ├── tauri-codegen v2.8.0
+      │       │   │   │   └── tauri-macros v2.8.0
+      │       │   │   │       └── tauri v2.13.0 (*)
+      │       │   │   ├── tauri-macros v2.8.0 (*)
+      │       │   │   ├── tauri-runtime v2.13.0
+      │       │   │   │   ├── tauri v2.13.0 (*)
+      │       │   │   │   └── tauri-runtime-wry v2.13.0
+      │       │   │   │       └── tauri v2.13.0 (*)
+      │       │   │   └── tauri-runtime-wry v2.13.0 (*)
+      │       │   └── wry v0.58.2
+      │       │       └── tauri-runtime-wry v2.13.0 (*)
+      │       └── selectors v0.41.0
+      │           └── dom_query v0.30.0 (*)
+      ├── darling_core v0.24.1
+      │   ├── darling v0.24.1
+      │   │   └── serde_with_macros v3.25.0
+      │   │       └── serde_with v3.25.0
+      │   │           └── tauri-utils v2.11.0 (*)
+      │   └── darling_macro v0.24.1
+      │       └── darling v0.24.1 (*)
+      ├── darling_macro v0.24.1 (*)
+      ├── displaydoc v0.2.7
+      │   ├── icu_collections v2.4.0
+      │   │   ├── icu_normalizer v2.4.0
+      │   │   │   └── idna_adapter v1.2.2
+      │   │   │       └── idna v1.1.0
+      │   │   │           └── url v2.5.9
+      │   │   │               ├── reqwest v0.13.5
+      │   │   │               │   └── tauri v2.13.0 (*)
+      │   │   │               ├── schemars v0.8.22
+      │   │   │               │   └── tauri-utils v2.11.0 (*)
+      │   │   │               ├── tao v0.38.0
+      │   │   │               │   └── tauri-runtime-wry v2.13.0 (*)
+      │   │   │               ├── tauri v2.13.0 (*)
+      │   │   │               ├── tauri-runtime v2.13.0 (*)
+      │   │   │               ├── tauri-runtime-wry v2.13.0 (*)
+      │   │   │               ├── tauri-utils v2.11.0 (*)
+      │   │   │               ├── tower-http v0.6.11
+      │   │   │               │   └── reqwest v0.13.5 (*)
+      │   │   │               ├── urlpattern v0.6.0
+      │   │   │               │   └── tauri-utils v2.11.0 (*)
+      │   │   │               └── wry v0.58.2 (*)
+      │   │   └── icu_properties v2.4.0
+      │   │       ├── idna_adapter v1.2.2 (*)
+      │   │       └── urlpattern v0.6.0 (*)
+      │   ├── icu_locale_core v2.4.0
+      │   │   ├── icu_properties v2.4.0 (*)
+      │   │   └── icu_provider v2.4.0
+      │   │       ├── icu_normalizer v2.4.0 (*)
+      │   │       └── icu_properties v2.4.0 (*)
+      │   ├── icu_properties v2.4.0 (*)
+      │   ├── icu_provider v2.4.0 (*)
+      │   ├── tinystr v0.8.5
+      │   │   └── icu_locale_core v2.4.0 (*)
+      │   └── zerotrie v0.2.5
+      │       ├── icu_properties v2.4.0 (*)
+      │       └── icu_provider v2.4.0 (*)
+      ├── foreign-types-macros v0.2.4
+      │   └── foreign-types v0.5.0
+      │       └── core-graphics v0.25.0
+      │           └── tao v0.38.0 (*)
+      ├── futures-macro v0.3.34
+      │   └── futures-util v0.3.34
+      │       ├── futures-executor v0.3.34
+      │       │   └── glib v0.22.11
+      │       │       ├── atk v0.19.0
+      │       │       │   └── gtk v0.19.0
+      │       │       │       ├── libappindicator v0.10.0
+      │       │       │       │   └── tray-icon v0.27.0
+      │       │       │       │       └── tauri v2.13.0 (*)
+      │       │       │       ├── muda v0.22.0
+      │       │       │       │   ├── tauri v2.13.0 (*)
+      │       │       │       │   └── tray-icon v0.27.0 (*)
+      │       │       │       ├── tao v0.38.0 (*)
+      │       │       │       ├── tauri v2.13.0 (*)
+      │       │       │       ├── tauri-runtime v2.13.0 (*)
+      │       │       │       ├── tauri-runtime-wry v2.13.0 (*)
+      │       │       │       ├── webkit2gtk v3.0.0
+      │       │       │       │   ├── tauri v2.13.0 (*)
+      │       │       │       │   ├── tauri-runtime v2.13.0 (*)
+      │       │       │       │   ├── tauri-runtime-wry v2.13.0 (*)
+      │       │       │       │   └── wry v0.58.2 (*)
+      │       │       │       └── wry v0.58.2 (*)
+      │       │       ├── cairo-rs v0.22.11
+      │       │       │   ├── gdk v0.19.0
+      │       │       │   │   ├── gdkx11 v0.19.0
+      │       │       │   │   │   └── wry v0.58.2 (*)
+      │       │       │   │   ├── gtk v0.19.0 (*)
+      │       │       │   │   └── webkit2gtk v3.0.0 (*)
+      │       │       │   ├── gtk v0.19.0 (*)
+      │       │       │   └── webkit2gtk v3.0.0 (*)
+      │       │       ├── gdk v0.19.0 (*)
+      │       │       ├── gdk-pixbuf v0.22.11
+      │       │       │   ├── gdk v0.19.0 (*)
+      │       │       │   └── gtk v0.19.0 (*)
+      │       │       ├── gdkx11 v0.19.0 (*)
+      │       │       ├── gio v0.22.11
+      │       │       │   ├── gdk v0.19.0 (*)
+      │       │       │   ├── gdk-pixbuf v0.22.11 (*)
+      │       │       │   ├── gdkx11 v0.19.0 (*)
+      │       │       │   ├── gtk v0.19.0 (*)
+      │       │       │   ├── pango v0.22.9
+      │       │       │   │   ├── gdk v0.19.0 (*)
+      │       │       │   │   └── gtk v0.19.0 (*)
+      │       │       │   ├── soup3 v0.9.0
+      │       │       │   │   ├── webkit2gtk v3.0.0 (*)
+      │       │       │   │   └── wry v0.58.2 (*)
+      │       │       │   └── webkit2gtk v3.0.0 (*)
+      │       │       ├── gtk v0.19.0 (*)
+      │       │       ├── javascriptcore-rs v2.0.0
+      │       │       │   ├── webkit2gtk v3.0.0 (*)
+      │       │       │   └── wry v0.58.2 (*)
+      │       │       ├── pango v0.22.9 (*)
+      │       │       ├── soup3 v0.9.0 (*)
+      │       │       └── webkit2gtk v3.0.0 (*)
+      │       ├── gio v0.22.11 (*)
+      │       ├── glib v0.22.11 (*)
+      │       ├── hyper-util v0.1.21
+      │       │   └── reqwest v0.13.5 (*)
+      │       ├── js-sys v0.3.107
+      │       │   ├── chrono v0.4.45
+      │       │   │   ├── lumen v1.0.0 (*)
+      │       │   │   ├── lumen-core v1.0.0
+      │       │   │   │   └── lumen v1.0.0 (*)
+      │       │   │   ├── lumen-prayer v1.0.0
+      │       │   │   │   └── lumen v1.0.0 (*)
+      │       │   │   ├── lumen-storage v1.0.0
+      │       │   │   │   └── lumen v1.0.0 (*)
+      │       │   │   ├── lumen-sync v1.0.0 (*)
+      │       │   │   └── lumen-windows v1.0.0
+      │       │   │       └── lumen v1.0.0 (*)
+      │       │   ├── iana-time-zone v0.1.65
+      │       │   │   └── chrono v0.4.45 (*)
+      │       │   ├── reqwest v0.13.5 (*)
+      │       │   ├── softbuffer v0.4.8
+      │       │   │   └── tauri-runtime-wry v2.13.0 (*)
+      │       │   ├── wasm-bindgen-futures v0.4.80
+      │       │   │   ├── reqwest v0.13.5 (*)
+      │       │   │   └── wasm-streams v0.5.0
+      │       │   │       └── reqwest v0.13.5 (*)
+      │       │   ├── wasm-streams v0.5.0 (*)
+      │       │   ├── web-sys v0.3.107
+      │       │   │   ├── reqwest v0.13.5 (*)
+      │       │   │   ├── softbuffer v0.4.8 (*)
+      │       │   │   └── wasm-streams v0.5.0 (*)
+      │       │   └── web-time v1.1.0
+      │       │       └── cfb v0.14.0
+      │       │           └── infer v0.22.0
+      │       │               └── tauri-utils v2.11.0 (*)
+      │       ├── reqwest v0.13.5 (*)
+      │       ├── secret-service v5.2.0 (*)
+      │       ├── tower v0.5.3
+      │       │   ├── reqwest v0.13.5 (*)
+      │       │   └── tower-http v0.6.11 (*)
+      │       ├── tower-http v0.6.11 (*)
+      │       └── wasm-streams v0.5.0 (*)
+      ├── glib-macros v0.22.11
+      │   └── glib v0.22.11 (*)
+      ├── gtk3-macros v0.19.0
+      │   └── gtk v0.19.0 (*)
+      ├── serde_derive v1.0.229
+      │   ├── serde v1.0.229
+      │   │   ├── bytes v1.12.2
+      │   │   │   ├── combine v4.6.9
+      │   │   │   │   └── jni v0.21.1
+      │   │   │   │       ├── tao v0.38.0 (*)
+      │   │   │   │       ├── tauri v2.13.0 (*)
+      │   │   │   │       ├── tauri-runtime v2.13.0 (*)
+      │   │   │   │       ├── tauri-runtime-wry v2.13.0 (*)
+      │   │   │   │       └── wry v0.58.2 (*)
+      │   │   │   ├── http v1.5.0
+      │   │   │   │   ├── http-body v1.1.0
+      │   │   │   │   │   ├── http-body-util v0.1.5
+      │   │   │   │   │   │   └── reqwest v0.13.5 (*)
+      │   │   │   │   │   ├── hyper v1.13.0
+      │   │   │   │   │   │   ├── hyper-util v0.1.21 (*)
+      │   │   │   │   │   │   └── reqwest v0.13.5 (*)
+      │   │   │   │   │   ├── hyper-util v0.1.21 (*)
+      │   │   │   │   │   ├── reqwest v0.13.5 (*)
+      │   │   │   │   │   └── tower-http v0.6.11 (*)
+      │   │   │   │   ├── http-body-util v0.1.5 (*)
+      │   │   │   │   ├── hyper v1.13.0 (*)
+      │   │   │   │   ├── hyper-util v0.1.21 (*)
+      │   │   │   │   ├── reqwest v0.13.5 (*)
+      │   │   │   │   ├── tauri v2.13.0 (*)
+      │   │   │   │   ├── tauri-runtime v2.13.0 (*)
+      │   │   │   │   ├── tauri-runtime-wry v2.13.0 (*)
+      │   │   │   │   ├── tauri-utils v2.11.0 (*)
+      │   │   │   │   ├── tower-http v0.6.11 (*)
+      │   │   │   │   └── wry v0.58.2 (*)
+      │   │   │   ├── http-body v1.1.0 (*)
+      │   │   │   ├── http-body-util v0.1.5 (*)
+      │   │   │   ├── hyper v1.13.0 (*)
+      │   │   │   ├── hyper-util v0.1.21 (*)
+      │   │   │   ├── reqwest v0.13.5 (*)
+      │   │   │   ├── tauri v2.13.0 (*)
+      │   │   │   ├── tokio v1.54.1
+      │   │   │   │   ├── hyper v1.13.0 (*)
+      │   │   │   │   ├── hyper-util v0.1.21 (*)
+      │   │   │   │   ├── lumen v1.0.0 (*)
+      │   │   │   │   ├── reqwest v0.13.5 (*)
+      │   │   │   │   ├── tauri v2.13.0 (*)
+      │   │   │   │   ├── tokio-util v0.7.20
+      │   │   │   │   │   └── reqwest v0.13.5 (*)
+      │   │   │   │   ├── tower v0.5.3 (*)
+      │   │   │   │   └── wasm-bindgen-futures v0.4.80 (*)
+      │   │   │   ├── tokio-util v0.7.20 (*)
+      │   │   │   └── tower-http v0.6.11 (*)
+      │   │   ├── cargo_metadata v0.23.1
+      │   │   │   └── tauri-utils v2.11.0 (*)
+      │   │   ├── cargo_toml v1.0.1
+      │   │   │   └── tauri-build v2.8.0 (*)
+      │   │   ├── chrono v0.4.45 (*)
+      │   │   ├── dpi v0.1.2
+      │   │   │   ├── muda v0.22.0 (*)
+      │   │   │   ├── tao v0.38.0 (*)
+      │   │   │   ├── tauri-runtime v2.13.0 (*)
+      │   │   │   └── wry v0.58.2 (*)
+      │   │   ├── enumflags2 v0.7.12
+      │   │   │   ├── zbus v5.19.0 (*)
+      │   │   │   └── zvariant v5.15.0
+      │   │   │       ├── zbus v5.19.0 (*)
+      │   │   │       ├── zbus_macros v5.19.0
+      │   │   │       │   └── zbus v5.19.0 (*)
+      │   │   │       └── zbus_names v4.3.4
+      │   │   │           ├── zbus v5.19.0 (*)
+      │   │   │           └── zbus_macros v5.19.0 (*)
+      │   │   ├── json-patch v5.0.0
+      │   │   │   ├── tauri-build v2.8.0 (*)
+      │   │   │   ├── tauri-codegen v2.8.0 (*)
+      │   │   │   └── tauri-utils v2.11.0 (*)
+      │   │   ├── jsonptr v0.8.2
+      │   │   │   └── json-patch v5.0.0 (*)
+      │   │   ├── keyboard-types v0.8.3
+      │   │   │   └── muda v0.22.0 (*)
+      │   │   ├── lumen v1.0.0 (*)
+      │   │   ├── lumen-core v1.0.0 (*)
+      │   │   ├── lumen-media v1.0.0
+      │   │   │   └── lumen v1.0.0 (*)
+      │   │   ├── lumen-notify v1.0.0
+      │   │   │   └── lumen v1.0.0 (*)
+      │   │   ├── lumen-plugins v1.0.0
+      │   │   │   └── lumen v1.0.0 (*)
+      │   │   ├── lumen-prayer v1.0.0 (*)
+      │   │   ├── lumen-storage v1.0.0 (*)
+      │   │   ├── lumen-sync v1.0.0 (*)
+      │   │   ├── lumen-windows v1.0.0 (*)
+      │   │   ├── muda v0.22.0 (*)
+      │   │   ├── plist v1.10.4
+      │   │   │   ├── tauri v2.13.0 (*)
+      │   │   │   ├── tauri-codegen v2.8.0 (*)
+      │   │   │   └── tauri-utils v2.11.0 (*)
+      │   │   ├── reqwest v0.13.5 (*)
+      │   │   ├── schemars v0.8.22 (*)
+      │   │   ├── secret-service v5.2.0 (*)
+      │   │   ├── serialize-to-javascript v0.1.2
+      │   │   │   └── tauri v2.13.0 (*)
+      │   │   ├── swift-rs v1.0.9
+      │   │   │   ├── tauri v2.13.0 (*)
+      │   │   │   └── tauri-utils v2.11.0 (*)
+      │   │   ├── tauri v2.13.0 (*)
+      │   │   ├── tauri-runtime v2.13.0 (*)
+      │   │   ├── tauri-utils v2.11.0 (*)
+      │   │   ├── tray-icon v0.27.0 (*)
+      │   │   ├── url v2.5.9 (*)
+      │   │   ├── urlpattern v0.6.0 (*)
+      │   │   ├── zbus v5.19.0 (*)
+      │   │   ├── zbus_names v4.3.4 (*)
+      │   │   ├── zcheapstr v1.4.0
+      │   │   │   └── zvariant v5.15.0 (*)
+      │   │   ├── zvariant v5.15.0 (*)
+      │   │   └── zvariant_utils v4.2.0
+      │   │       ├── zbus_macros v5.19.0 (*)
+      │   │       ├── zvariant v5.15.0 (*)
+      │   │       └── zvariant_derive v5.15.0
+      │   │           └── zvariant v5.15.0 (*)
+      │   └── url v2.5.9 (*)
+      ├── serde_repr v0.1.21
+      │   ├── tauri v2.13.0 (*)
+      │   └── zbus v5.19.0 (*)
+      ├── serde_with_macros v3.25.0 (*)
+      ├── synstructure v0.14.0
+      │   ├── yoke-derive v0.8.4
+      │   │   └── yoke v0.8.4
+      │   │       ├── icu_collections v2.4.0 (*)
+      │   │       ├── icu_provider v2.4.0 (*)
+      │   │       ├── zerotrie v0.2.5 (*)
+      │   │       └── zerovec v0.11.9
+      │   │           ├── icu_collections v2.4.0 (*)
+      │   │           ├── icu_locale_core v2.4.0 (*)
+      │   │           ├── icu_normalizer v2.4.0 (*)
+      │   │           ├── icu_properties v2.4.0 (*)
+      │   │           ├── icu_provider v2.4.0 (*)
+      │   │           ├── potential_utf v0.1.6
+      │   │           │   └── icu_collections v2.4.0 (*)
+      │   │           └── tinystr v0.8.5 (*)
+      │   └── zerofrom-derive v0.1.8
+      │       └── zerofrom v0.1.8
+      │           ├── icu_collections v2.4.0 (*)
+      │           ├── icu_provider v2.4.0 (*)
+      │           ├── yoke v0.8.4 (*)
+      │           ├── zerotrie v0.2.5 (*)
+      │           └── zerovec v0.11.9 (*)
+      ├── thiserror-impl v2.0.21
+      │   └── thiserror v2.0.21
+      │       ├── cargo_metadata v0.23.1 (*)
+      │       ├── json-patch v5.0.0 (*)
+      │       ├── muda v0.22.0 (*)
+      │       ├── redox_users v0.5.3
+      │       │   └── dirs-sys v0.5.0
+      │       │       └── dirs v7.0.0
+      │       │           ├── tauri v2.13.0 (*)
+      │       │           ├── tauri-build v2.8.0 (*)
+      │       │           ├── tray-icon v0.27.0 (*)
+      │       │           └── wry v0.58.2 (*)
+      │       ├── rsqlite-vfs v0.2.0
+      │       │   └── sqlite-wasm-rs v0.6.3
+      │       │       └── rusqlite v0.43.0
+      │       │           ├── lumen-notify v1.0.0 (*)
+      │       │           └── lumen-storage v1.0.0 (*)
+      │       ├── tauri v2.13.0 (*)
+      │       ├── tauri-codegen v2.8.0 (*)
+      │       ├── tauri-runtime v2.13.0 (*)
+      │       ├── tauri-utils v2.11.0 (*)
+      │       ├── tray-icon v0.27.0 (*)
+      │       ├── (build) webview2-com-sys v0.39.1
+      │       │   └── webview2-com v0.39.1
+      │       │       ├── tauri v2.13.0 (*)
+      │       │       ├── tauri-runtime v2.13.0 (*)
+      │       │       ├── tauri-runtime-wry v2.13.0 (*)
+      │       │       └── wry v0.58.2 (*)
+      │       └── wry v0.58.2 (*)
+      ├── wasm-bindgen-macro-support v0.2.130
+      │   └── wasm-bindgen-macro v0.2.130
+      │       └── wasm-bindgen v0.2.130
+      │           ├── chrono v0.4.45 (*)
+      │           ├── iana-time-zone v0.1.65 (*)
+      │           ├── js-sys v0.3.107 (*)
+      │           ├── reqwest v0.13.5 (*)
+      │           ├── softbuffer v0.4.8 (*)
+      │           ├── wasm-bindgen-futures v0.4.80 (*)
+      │           ├── wasm-streams v0.5.0 (*)
+      │           ├── web-sys v0.3.107 (*)
+      │           └── web-time v1.1.0 (*)
+      ├── yoke-derive v0.8.4 (*)
+      ├── zbus_macros v5.19.0 (*)
+      ├── zerofrom-derive v0.1.8 (*)
+      ├── zerovec-derive v0.11.7
+      │   └── zerovec v0.11.9 (*)
+      ├── zvariant_derive v5.15.0 (*)
+      └── zvariant_utils v4.2.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'system-deps'
+    ┌─ D:\Real client project\Personal Project\Lumen\src-tauri/Cargo.lock:333:1
+    │  
+333 │ ╭ system-deps 7.0.8 registry+https://github.com/rust-lang/crates.io-index
+334 │ │ system-deps 9.0.1 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ system-deps v7.0.8
+      └── (build) soup3-sys v0.9.0
+          ├── soup3 v0.9.0
+          │   ├── webkit2gtk v3.0.0
+          │   │   ├── tauri v2.13.0
+          │   │   │   └── lumen v1.0.0
+          │   │   ├── tauri-runtime v2.13.0
+          │   │   │   ├── tauri v2.13.0 (*)
+          │   │   │   └── tauri-runtime-wry v2.13.0
+          │   │   │       └── tauri v2.13.0 (*)
+          │   │   ├── tauri-runtime-wry v2.13.0 (*)
+          │   │   └── wry v0.58.2
+          │   │       └── tauri-runtime-wry v2.13.0 (*)
+          │   └── wry v0.58.2 (*)
+          └── webkit2gtk-sys v3.0.0
+              ├── webkit2gtk v3.0.0 (*)
+              └── wry v0.58.2 (*)
+    ├ system-deps v9.0.1
+      ├── (build) atk-sys v0.19.0
+      │   ├── atk v0.19.0
+      │   │   └── gtk v0.19.0
+      │   │       ├── libappindicator v0.10.0
+      │   │       │   └── tray-icon v0.27.0
+      │   │       │       └── tauri v2.13.0
+      │   │       │           └── lumen v1.0.0
+      │   │       ├── muda v0.22.0
+      │   │       │   ├── tauri v2.13.0 (*)
+      │   │       │   └── tray-icon v0.27.0 (*)
+      │   │       ├── tao v0.38.0
+      │   │       │   └── tauri-runtime-wry v2.13.0
+      │   │       │       └── tauri v2.13.0 (*)
+      │   │       ├── tauri v2.13.0 (*)
+      │   │       ├── tauri-runtime v2.13.0
+      │   │       │   ├── tauri v2.13.0 (*)
+      │   │       │   └── tauri-runtime-wry v2.13.0 (*)
+      │   │       ├── tauri-runtime-wry v2.13.0 (*)
+      │   │       ├── webkit2gtk v3.0.0
+      │   │       │   ├── tauri v2.13.0 (*)
+      │   │       │   ├── tauri-runtime v2.13.0 (*)
+      │   │       │   ├── tauri-runtime-wry v2.13.0 (*)
+      │   │       │   └── wry v0.58.2
+      │   │       │       └── tauri-runtime-wry v2.13.0 (*)
+      │   │       └── wry v0.58.2 (*)
+      │   └── gtk-sys v0.19.0
+      │       ├── gtk v0.19.0 (*)
+      │       ├── libappindicator-sys v0.10.0
+      │       │   └── libappindicator v0.10.0 (*)
+      │       ├── webkit2gtk v3.0.0 (*)
+      │       └── webkit2gtk-sys v3.0.0
+      │           ├── webkit2gtk v3.0.0 (*)
+      │           └── wry v0.58.2 (*)
+      ├── (build) cairo-sys-rs v0.22.9
+      │   ├── cairo-rs v0.22.11
+      │   │   ├── gdk v0.19.0
+      │   │   │   ├── gdkx11 v0.19.0
+      │   │   │   │   └── wry v0.58.2 (*)
+      │   │   │   ├── gtk v0.19.0 (*)
+      │   │   │   └── webkit2gtk v3.0.0 (*)
+      │   │   ├── gtk v0.19.0 (*)
+      │   │   └── webkit2gtk v3.0.0 (*)
+      │   ├── gdk-sys v0.19.0
+      │   │   ├── gdk v0.19.0 (*)
+      │   │   ├── gdkwayland-sys v0.19.0
+      │   │   │   └── tao v0.38.0 (*)
+      │   │   ├── gdkx11-sys v0.19.0
+      │   │   │   ├── gdkx11 v0.19.0 (*)
+      │   │   │   └── tao v0.38.0 (*)
+      │   │   ├── gtk-sys v0.19.0 (*)
+      │   │   ├── webkit2gtk v3.0.0 (*)
+      │   │   └── webkit2gtk-sys v3.0.0 (*)
+      │   ├── gdkx11-sys v0.19.0 (*)
+      │   ├── gtk-sys v0.19.0 (*)
+      │   └── webkit2gtk-sys v3.0.0 (*)
+      ├── (build) gdk-pixbuf-sys v0.22.9
+      │   ├── gdk-pixbuf v0.22.11
+      │   │   ├── gdk v0.19.0 (*)
+      │   │   └── gtk v0.19.0 (*)
+      │   ├── gdk-sys v0.19.0 (*)
+      │   └── gtk-sys v0.19.0 (*)
+      ├── (build) gdk-sys v0.19.0 (*)
+      ├── (build) gdkwayland-sys v0.19.0 (*)
+      ├── (build) gdkx11-sys v0.19.0 (*)
+      ├── (build) gio-sys v0.22.11
+      │   ├── gdk-pixbuf-sys v0.22.9 (*)
+      │   ├── gdk-sys v0.19.0 (*)
+      │   ├── gio v0.22.11
+      │   │   ├── gdk v0.19.0 (*)
+      │   │   ├── gdk-pixbuf v0.22.11 (*)
+      │   │   ├── gdkx11 v0.19.0 (*)
+      │   │   ├── gtk v0.19.0 (*)
+      │   │   ├── pango v0.22.9
+      │   │   │   ├── gdk v0.19.0 (*)
+      │   │   │   └── gtk v0.19.0 (*)
+      │   │   ├── soup3 v0.9.0
+      │   │   │   ├── webkit2gtk v3.0.0 (*)
+      │   │   │   └── wry v0.58.2 (*)
+      │   │   └── webkit2gtk v3.0.0 (*)
+      │   ├── glib v0.22.11
+      │   │   ├── atk v0.19.0 (*)
+      │   │   ├── cairo-rs v0.22.11 (*)
+      │   │   ├── gdk v0.19.0 (*)
+      │   │   ├── gdk-pixbuf v0.22.11 (*)
+      │   │   ├── gdkx11 v0.19.0 (*)
+      │   │   ├── gio v0.22.11 (*)
+      │   │   ├── gtk v0.19.0 (*)
+      │   │   ├── javascriptcore-rs v2.0.0
+      │   │   │   ├── webkit2gtk v3.0.0 (*)
+      │   │   │   └── wry v0.58.2 (*)
+      │   │   ├── pango v0.22.9 (*)
+      │   │   ├── soup3 v0.9.0 (*)
+      │   │   └── webkit2gtk v3.0.0 (*)
+      │   ├── gtk-sys v0.19.0 (*)
+      │   ├── soup3-sys v0.9.0
+      │   │   ├── soup3 v0.9.0 (*)
+      │   │   └── webkit2gtk-sys v3.0.0 (*)
+      │   ├── webkit2gtk v3.0.0 (*)
+      │   └── webkit2gtk-sys v3.0.0 (*)
+      ├── (build) glib-sys v0.22.11
+      │   ├── atk-sys v0.19.0 (*)
+      │   ├── cairo-sys-rs v0.22.9 (*)
+      │   ├── gdk-pixbuf-sys v0.22.9 (*)
+      │   ├── gdk-sys v0.19.0 (*)
+      │   ├── gdkwayland-sys v0.19.0 (*)
+      │   ├── gdkx11-sys v0.19.0 (*)
+      │   ├── gio-sys v0.22.11 (*)
+      │   ├── glib v0.22.11 (*)
+      │   ├── gobject-sys v0.22.9
+      │   │   ├── atk-sys v0.19.0 (*)
+      │   │   ├── gdk-pixbuf-sys v0.22.9 (*)
+      │   │   ├── gdk-sys v0.19.0 (*)
+      │   │   ├── gdkwayland-sys v0.19.0 (*)
+      │   │   ├── gio-sys v0.22.11 (*)
+      │   │   ├── glib v0.22.11 (*)
+      │   │   ├── gtk-sys v0.19.0 (*)
+      │   │   ├── javascriptcore-rs-sys v2.0.0
+      │   │   │   ├── javascriptcore-rs v2.0.0 (*)
+      │   │   │   └── webkit2gtk-sys v3.0.0 (*)
+      │   │   ├── pango-sys v0.22.11
+      │   │   │   ├── gdk-sys v0.19.0 (*)
+      │   │   │   ├── gtk-sys v0.19.0 (*)
+      │   │   │   └── pango v0.22.9 (*)
+      │   │   ├── soup3-sys v0.9.0 (*)
+      │   │   ├── webkit2gtk v3.0.0 (*)
+      │   │   └── webkit2gtk-sys v3.0.0 (*)
+      │   ├── gtk-sys v0.19.0 (*)
+      │   ├── javascriptcore-rs-sys v2.0.0 (*)
+      │   ├── pango-sys v0.22.11 (*)
+      │   ├── soup3-sys v0.9.0 (*)
+      │   ├── webkit2gtk v3.0.0 (*)
+      │   └── webkit2gtk-sys v3.0.0 (*)
+      ├── (build) gobject-sys v0.22.9 (*)
+      ├── (build) gtk-sys v0.19.0 (*)
+      ├── (build) javascriptcore-rs-sys v2.0.0 (*)
+      ├── (build) pango-sys v0.22.11 (*)
+      └── (build) webkit2gtk-sys v3.0.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'thiserror'
+    ┌─ D:\Real client project\Personal Project\Lumen\src-tauri/Cargo.lock:348:1
+    │  
+348 │ ╭ thiserror 1.0.69 registry+https://github.com/rust-lang/crates.io-index
+349 │ │ thiserror 2.0.21 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ thiserror v1.0.69
+      ├── jni v0.21.1
+      │   ├── tao v0.38.0
+      │   │   └── tauri-runtime-wry v2.13.0
+      │   │       └── tauri v2.13.0
+      │   │           └── lumen v1.0.0
+      │   ├── tauri v2.13.0 (*)
+      │   ├── tauri-runtime v2.13.0
+      │   │   ├── tauri v2.13.0 (*)
+      │   │   └── tauri-runtime-wry v2.13.0 (*)
+      │   ├── tauri-runtime-wry v2.13.0 (*)
+      │   └── wry v0.58.2
+      │       └── tauri-runtime-wry v2.13.0 (*)
+      └── ndk v0.9.0
+          ├── softbuffer v0.4.8
+          │   └── tauri-runtime-wry v2.13.0 (*)
+          ├── tao v0.38.0 (*)
+          └── wry v0.58.2 (*)
+    ├ thiserror v2.0.21
+      ├── cargo_metadata v0.23.1
+      │   └── tauri-utils v2.11.0
+      │       ├── tauri v2.13.0
+      │       │   └── lumen v1.0.0
+      │       ├── tauri-build v2.8.0
+      │       │   ├── (build) lumen v1.0.0 (*)
+      │       │   └── (build) tauri v2.13.0 (*)
+      │       ├── tauri-codegen v2.8.0
+      │       │   └── tauri-macros v2.8.0
+      │       │       └── tauri v2.13.0 (*)
+      │       ├── tauri-macros v2.8.0 (*)
+      │       ├── tauri-runtime v2.13.0
+      │       │   ├── tauri v2.13.0 (*)
+      │       │   └── tauri-runtime-wry v2.13.0
+      │       │       └── tauri v2.13.0 (*)
+      │       └── tauri-runtime-wry v2.13.0 (*)
+      ├── json-patch v5.0.0
+      │   ├── tauri-build v2.8.0 (*)
+      │   ├── tauri-codegen v2.8.0 (*)
+      │   └── tauri-utils v2.11.0 (*)
+      ├── muda v0.22.0
+      │   ├── tauri v2.13.0 (*)
+      │   └── tray-icon v0.27.0
+      │       └── tauri v2.13.0 (*)
+      ├── redox_users v0.5.3
+      │   └── dirs-sys v0.5.0
+      │       └── dirs v7.0.0
+      │           ├── tauri v2.13.0 (*)
+      │           ├── tauri-build v2.8.0 (*)
+      │           ├── tray-icon v0.27.0 (*)
+      │           └── wry v0.58.2
+      │               └── tauri-runtime-wry v2.13.0 (*)
+      ├── rsqlite-vfs v0.2.0
+      │   └── sqlite-wasm-rs v0.6.3
+      │       └── rusqlite v0.43.0
+      │           ├── lumen-notify v1.0.0
+      │           │   └── lumen v1.0.0 (*)
+      │           └── lumen-storage v1.0.0
+      │               └── lumen v1.0.0 (*)
+      ├── tauri v2.13.0 (*)
+      ├── tauri-codegen v2.8.0 (*)
+      ├── tauri-runtime v2.13.0 (*)
+      ├── tauri-utils v2.11.0 (*)
+      ├── tray-icon v0.27.0 (*)
+      ├── (build) webview2-com-sys v0.39.1
+      │   └── webview2-com v0.39.1
+      │       ├── tauri v2.13.0 (*)
+      │       ├── tauri-runtime v2.13.0 (*)
+      │       ├── tauri-runtime-wry v2.13.0 (*)
+      │       └── wry v0.58.2 (*)
+      └── wry v0.58.2 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'thiserror-impl'
+    ┌─ D:\Real client project\Personal Project\Lumen\src-tauri/Cargo.lock:350:1
+    │  
+350 │ ╭ thiserror-impl 1.0.69 registry+https://github.com/rust-lang/crates.io-index
+351 │ │ thiserror-impl 2.0.21 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ thiserror-impl v1.0.69
+      └── thiserror v1.0.69
+          ├── jni v0.21.1
+          │   ├── tao v0.38.0
+          │   │   └── tauri-runtime-wry v2.13.0
+          │   │       └── tauri v2.13.0
+          │   │           └── lumen v1.0.0
+          │   ├── tauri v2.13.0 (*)
+          │   ├── tauri-runtime v2.13.0
+          │   │   ├── tauri v2.13.0 (*)
+          │   │   └── tauri-runtime-wry v2.13.0 (*)
+          │   ├── tauri-runtime-wry v2.13.0 (*)
+          │   └── wry v0.58.2
+          │       └── tauri-runtime-wry v2.13.0 (*)
+          └── ndk v0.9.0
+              ├── softbuffer v0.4.8
+              │   └── tauri-runtime-wry v2.13.0 (*)
+              ├── tao v0.38.0 (*)
+              └── wry v0.58.2 (*)
+    ├ thiserror-impl v2.0.21
+      └── thiserror v2.0.21
+          ├── cargo_metadata v0.23.1
+          │   └── tauri-utils v2.11.0
+          │       ├── tauri v2.13.0
+          │       │   └── lumen v1.0.0
+          │       ├── tauri-build v2.8.0
+          │       │   ├── (build) lumen v1.0.0 (*)
+          │       │   └── (build) tauri v2.13.0 (*)
+          │       ├── tauri-codegen v2.8.0
+          │       │   └── tauri-macros v2.8.0
+          │       │       └── tauri v2.13.0 (*)
+          │       ├── tauri-macros v2.8.0 (*)
+          │       ├── tauri-runtime v2.13.0
+          │       │   ├── tauri v2.13.0 (*)
+          │       │   └── tauri-runtime-wry v2.13.0
+          │       │       └── tauri v2.13.0 (*)
+          │       └── tauri-runtime-wry v2.13.0 (*)
+          ├── json-patch v5.0.0
+          │   ├── tauri-build v2.8.0 (*)
+          │   ├── tauri-codegen v2.8.0 (*)
+          │   └── tauri-utils v2.11.0 (*)
+          ├── muda v0.22.0
+          │   ├── tauri v2.13.0 (*)
+          │   └── tray-icon v0.27.0
+          │       └── tauri v2.13.0 (*)
+          ├── redox_users v0.5.3
+          │   └── dirs-sys v0.5.0
+          │       └── dirs v7.0.0
+          │           ├── tauri v2.13.0 (*)
+          │           ├── tauri-build v2.8.0 (*)
+          │           ├── tray-icon v0.27.0 (*)
+          │           └── wry v0.58.2
+          │               └── tauri-runtime-wry v2.13.0 (*)
+          ├── rsqlite-vfs v0.2.0
+          │   └── sqlite-wasm-rs v0.6.3
+          │       └── rusqlite v0.43.0
+          │           ├── lumen-notify v1.0.0
+          │           │   └── lumen v1.0.0 (*)
+          │           └── lumen-storage v1.0.0
+          │               └── lumen v1.0.0 (*)
+          ├── tauri v2.13.0 (*)
+          ├── tauri-codegen v2.8.0 (*)
+          ├── tauri-runtime v2.13.0 (*)
+          ├── tauri-utils v2.11.0 (*)
+          ├── tray-icon v0.27.0 (*)
+          ├── (build) webview2-com-sys v0.39.1
+          │   └── webview2-com v0.39.1
+          │       ├── tauri v2.13.0 (*)
+          │       ├── tauri-runtime v2.13.0 (*)
+          │       ├── tauri-runtime-wry v2.13.0 (*)
+          │       └── wry v0.58.2 (*)
+          └── wry v0.58.2 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'windows-sys'
+    ┌─ D:\Real client project\Personal Project\Lumen\src-tauri/Cargo.lock:421:1
+    │  
+421 │ ╭ windows-sys 0.45.0 registry+https://github.com/rust-lang/crates.io-index
+422 │ │ windows-sys 0.61.2 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ windows-sys v0.45.0
+      └── jni v0.21.1
+          ├── tao v0.38.0
+          │   └── tauri-runtime-wry v2.13.0
+          │       └── tauri v2.13.0
+          │           └── lumen v1.0.0
+          ├── tauri v2.13.0 (*)
+          ├── tauri-runtime v2.13.0
+          │   ├── tauri v2.13.0 (*)
+          │   └── tauri-runtime-wry v2.13.0 (*)
+          ├── tauri-runtime-wry v2.13.0 (*)
+          └── wry v0.58.2
+              └── tauri-runtime-wry v2.13.0 (*)
+    ├ windows-sys v0.61.2
+      ├── async-io v2.6.0
+      │   ├── async-process v2.5.0
+      │   │   └── zbus v5.19.0
+      │   │       ├── secret-service v5.2.0
+      │   │       │   └── zbus-secret-service-keyring-store v1.0.1
+      │   │       │       └── keyring v4.2.0
+      │   │       │           └── lumen-sync v1.0.0
+      │   │       │               └── lumen v1.0.0
+      │   │       └── zbus-secret-service-keyring-store v1.0.1 (*)
+      │   ├── async-signal v0.2.14
+      │   │   └── async-process v2.5.0 (*)
+      │   └── zbus v5.19.0 (*)
+      ├── async-signal v0.2.14 (*)
+      ├── dbus v0.9.12
+      │   └── tao v0.38.0
+      │       └── tauri-runtime-wry v2.13.0
+      │           └── tauri v2.13.0
+      │               └── lumen v1.0.0 (*)
+      ├── dirs-sys v0.5.0
+      │   └── dirs v7.0.0
+      │       ├── tauri v2.13.0 (*)
+      │       ├── tauri-build v2.8.0
+      │       │   ├── (build) lumen v1.0.0 (*)
+      │       │   └── (build) tauri v2.13.0 (*)
+      │       ├── tray-icon v0.27.0
+      │       │   └── tauri v2.13.0 (*)
+      │       └── wry v0.58.2
+      │           └── tauri-runtime-wry v2.13.0 (*)
+      ├── errno v0.3.14
+      │   ├── rustix v1.1.5
+      │   │   ├── async-io v2.6.0 (*)
+      │   │   ├── async-process v2.5.0 (*)
+      │   │   ├── async-signal v0.2.14 (*)
+      │   │   ├── polling v3.11.0
+      │   │   │   └── async-io v2.6.0 (*)
+      │   │   ├── tempfile v3.27.0
+      │   │   │   └── uds_windows v1.2.1
+      │   │   │       └── zbus v5.19.0 (*)
+      │   │   └── zbus v5.19.0 (*)
+      │   └── signal-hook-registry v1.4.8
+      │       └── async-signal v0.2.14 (*)
+      ├── gio-sys v0.22.11
+      │   ├── gdk-pixbuf-sys v0.22.9
+      │   │   ├── gdk-pixbuf v0.22.11
+      │   │   │   ├── gdk v0.19.0
+      │   │   │   │   ├── gdkx11 v0.19.0
+      │   │   │   │   │   └── wry v0.58.2 (*)
+      │   │   │   │   ├── gtk v0.19.0
+      │   │   │   │   │   ├── libappindicator v0.10.0
+      │   │   │   │   │   │   └── tray-icon v0.27.0 (*)
+      │   │   │   │   │   ├── muda v0.22.0
+      │   │   │   │   │   │   ├── tauri v2.13.0 (*)
+      │   │   │   │   │   │   └── tray-icon v0.27.0 (*)
+      │   │   │   │   │   ├── tao v0.38.0 (*)
+      │   │   │   │   │   ├── tauri v2.13.0 (*)
+      │   │   │   │   │   ├── tauri-runtime v2.13.0
+      │   │   │   │   │   │   ├── tauri v2.13.0 (*)
+      │   │   │   │   │   │   └── tauri-runtime-wry v2.13.0 (*)
+      │   │   │   │   │   ├── tauri-runtime-wry v2.13.0 (*)
+      │   │   │   │   │   ├── webkit2gtk v3.0.0
+      │   │   │   │   │   │   ├── tauri v2.13.0 (*)
+      │   │   │   │   │   │   ├── tauri-runtime v2.13.0 (*)
+      │   │   │   │   │   │   ├── tauri-runtime-wry v2.13.0 (*)
+      │   │   │   │   │   │   └── wry v0.58.2 (*)
+      │   │   │   │   │   └── wry v0.58.2 (*)
+      │   │   │   │   └── webkit2gtk v3.0.0 (*)
+      │   │   │   └── gtk v0.19.0 (*)
+      │   │   ├── gdk-sys v0.19.0
+      │   │   │   ├── gdk v0.19.0 (*)
+      │   │   │   ├── gdkwayland-sys v0.19.0
+      │   │   │   │   └── tao v0.38.0 (*)
+      │   │   │   ├── gdkx11-sys v0.19.0
+      │   │   │   │   ├── gdkx11 v0.19.0 (*)
+      │   │   │   │   └── tao v0.38.0 (*)
+      │   │   │   ├── gtk-sys v0.19.0
+      │   │   │   │   ├── gtk v0.19.0 (*)
+      │   │   │   │   ├── libappindicator-sys v0.10.0
+      │   │   │   │   │   └── libappindicator v0.10.0 (*)
+      │   │   │   │   ├── webkit2gtk v3.0.0 (*)
+      │   │   │   │   └── webkit2gtk-sys v3.0.0
+      │   │   │   │       ├── webkit2gtk v3.0.0 (*)
+      │   │   │   │       └── wry v0.58.2 (*)
+      │   │   │   ├── webkit2gtk v3.0.0 (*)
+      │   │   │   └── webkit2gtk-sys v3.0.0 (*)
+      │   │   └── gtk-sys v0.19.0 (*)
+      │   ├── gdk-sys v0.19.0 (*)
+      │   ├── gio v0.22.11
+      │   │   ├── gdk v0.19.0 (*)
+      │   │   ├── gdk-pixbuf v0.22.11 (*)
+      │   │   ├── gdkx11 v0.19.0 (*)
+      │   │   ├── gtk v0.19.0 (*)
+      │   │   ├── pango v0.22.9
+      │   │   │   ├── gdk v0.19.0 (*)
+      │   │   │   └── gtk v0.19.0 (*)
+      │   │   ├── soup3 v0.9.0
+      │   │   │   ├── webkit2gtk v3.0.0 (*)
+      │   │   │   └── wry v0.58.2 (*)
+      │   │   └── webkit2gtk v3.0.0 (*)
+      │   ├── glib v0.22.11
+      │   │   ├── atk v0.19.0
+      │   │   │   └── gtk v0.19.0 (*)
+      │   │   ├── cairo-rs v0.22.11
+      │   │   │   ├── gdk v0.19.0 (*)
+      │   │   │   ├── gtk v0.19.0 (*)
+      │   │   │   └── webkit2gtk v3.0.0 (*)
+      │   │   ├── gdk v0.19.0 (*)
+      │   │   ├── gdk-pixbuf v0.22.11 (*)
+      │   │   ├── gdkx11 v0.19.0 (*)
+      │   │   ├── gio v0.22.11 (*)
+      │   │   ├── gtk v0.19.0 (*)
+      │   │   ├── javascriptcore-rs v2.0.0
+      │   │   │   ├── webkit2gtk v3.0.0 (*)
+      │   │   │   └── wry v0.58.2 (*)
+      │   │   ├── pango v0.22.9 (*)
+      │   │   ├── soup3 v0.9.0 (*)
+      │   │   └── webkit2gtk v3.0.0 (*)
+      │   ├── gtk-sys v0.19.0 (*)
+      │   ├── soup3-sys v0.9.0
+      │   │   ├── soup3 v0.9.0 (*)
+      │   │   └── webkit2gtk-sys v3.0.0 (*)
+      │   ├── webkit2gtk v3.0.0 (*)
+      │   └── webkit2gtk-sys v3.0.0 (*)
+      ├── mio v1.2.5
+      │   └── tokio v1.54.1
+      │       ├── hyper v1.13.0
+      │       │   ├── hyper-util v0.1.21
+      │       │   │   └── reqwest v0.13.5
+      │       │   │       └── tauri v2.13.0 (*)
+      │       │   └── reqwest v0.13.5 (*)
+      │       ├── hyper-util v0.1.21 (*)
+      │       ├── lumen v1.0.0 (*)
+      │       ├── reqwest v0.13.5 (*)
+      │       ├── tauri v2.13.0 (*)
+      │       ├── tokio-util v0.7.20
+      │       │   └── reqwest v0.13.5 (*)
+      │       ├── tower v0.5.3
+      │       │   ├── reqwest v0.13.5 (*)
+      │       │   └── tower-http v0.6.11
+      │       │       └── reqwest v0.13.5 (*)
+      │       └── wasm-bindgen-futures v0.4.80
+      │           ├── reqwest v0.13.5 (*)
+      │           └── wasm-streams v0.5.0
+      │               └── reqwest v0.13.5 (*)
+      ├── muda v0.22.0 (*)
+      ├── polling v3.11.0 (*)
+      ├── rustix v1.1.5 (*)
+      ├── socket2 v0.6.5
+      │   ├── hyper-util v0.1.21 (*)
+      │   └── tokio v1.54.1 (*)
+      ├── softbuffer v0.4.8
+      │   └── tauri-runtime-wry v2.13.0 (*)
+      ├── tempfile v3.27.0 (*)
+      ├── tokio v1.54.1 (*)
+      ├── tray-icon v0.27.0 (*)
+      ├── uds_windows v1.2.1 (*)
+      ├── winapi-util v0.1.11
+      │   ├── same-file v1.0.6
+      │   │   └── walkdir v2.5.1
+      │   │       ├── (build) jni v0.21.1
+      │   │       │   ├── tao v0.38.0 (*)
+      │   │       │   ├── tauri v2.13.0 (*)
+      │   │       │   ├── tauri-runtime v2.13.0 (*)
+      │   │       │   ├── tauri-runtime-wry v2.13.0 (*)
+      │   │       │   └── wry v0.58.2 (*)
+      │   │       ├── tauri-build v2.8.0 (*)
+      │   │       ├── tauri-codegen v2.8.0
+      │   │       │   └── tauri-macros v2.8.0
+      │   │       │       └── tauri v2.13.0 (*)
+      │   │       └── tauri-utils v2.11.0
+      │   │           ├── tauri v2.13.0 (*)
+      │   │           ├── tauri-build v2.8.0 (*)
+      │   │           ├── tauri-codegen v2.8.0 (*)
+      │   │           ├── tauri-macros v2.8.0 (*)
+      │   │           ├── tauri-runtime v2.13.0 (*)
+      │   │           └── tauri-runtime-wry v2.13.0 (*)
+      │   └── walkdir v2.5.1 (*)
+      ├── window-vibrancy v0.8.1
+      │   └── tauri v2.13.0 (*)
+      ├── windows-native-keyring-store v1.1.0
+      │   └── keyring v4.2.0 (*)
+      ├── winreg v0.56.0
+      │   └── embed-resource v3.0.12
+      │       └── tauri-winres v0.3.7
+      │           └── tauri-build v2.8.0 (*)
+      └── zbus v5.19.0 (*)
+
+error[unmaintained]: chrono is unmaintained
+   ┌─ D:\Real client project\Personal Project\Lumen\src-tauri/Cargo.lock:51:1
+   │
+51 │ chrono 0.4.45 registry+https://github.com/rust-lang/crates.io-index
+   │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ unmaintained advisory detected
+   │
+   ├ ID: RUSTSEC-2026-0543
+   ├ Advisory: https://rustsec.org/advisories/RUSTSEC-2026-0543
+   ├ The chrono crate is unmaintained; all versions are affected.
+     
+     Recommended alternatives:
+     
+     - [jiff](https://crates.io/crates/jiff)
+     - [time](https://crates.io/crates/time)
+   ├ Announcement: https://github.com/chronotope/chrono/issues/1768
+   ├ Solution: No safe upgrade is available!
+   ├ chrono v0.4.45
+     ├── lumen v1.0.0
+     ├── lumen-core v1.0.0
+     │   └── lumen v1.0.0 (*)
+     ├── lumen-prayer v1.0.0
+     │   └── lumen v1.0.0 (*)
+     ├── lumen-storage v1.0.0
+     │   └── lumen v1.0.0 (*)
+     ├── lumen-sync v1.0.0
+     │   └── lumen v1.0.0 (*)
+     └── lumen-windows v1.0.0
+         └── lumen v1.0.0 (*)
+
+warning[yanked]: detected yanked crate (try `cargo update -p async-executor`)
+   ┌─ D:\Real client project\Personal Project\Lumen\src-tauri/Cargo.lock:12:1
+   │
+12 │ async-executor 1.14.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ yanked version
+   │
+   ├ async-executor v1.14.0
+     └── zbus v5.19.0
+         ├── secret-service v5.2.0
+         │   └── zbus-secret-service-keyring-store v1.0.1
+         │       └── keyring v4.2.0
+         │           └── lumen-sync v1.0.0
+         │               └── lumen v1.0.0
+         └── zbus-secret-service-keyring-store v1.0.1 (*)
+
+warning[yanked]: detected yanked crate (try `cargo update -p pin-project-lite`)
+    ┌─ D:\Real client project\Personal Project\Lumen\src-tauri/Cargo.lock:261:1
+    │
+261 │ pin-project-lite 0.2.18 registry+https://github.com/rust-lang/crates.io-index
+    │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ yanked version
+    │
+    ├ pin-project-lite v0.2.18
+      ├── async-broadcast v0.7.2
+      │   └── zbus v5.19.0
+      │       ├── secret-service v5.2.0
+      │       │   └── zbus-secret-service-keyring-store v1.0.1
+      │       │       └── keyring v4.2.0
+      │       │           └── lumen-sync v1.0.0
+      │       │               └── lumen v1.0.0
+      │       └── zbus-secret-service-keyring-store v1.0.1 (*)
+      ├── async-channel v2.5.0
+      │   ├── async-process v2.5.0
+      │   │   └── zbus v5.19.0 (*)
+      │   ├── blocking v1.7.0
+      │   │   ├── async-process v2.5.0 (*)
+      │   │   └── zbus v5.19.0 (*)
+      │   └── tao v0.38.0
+      │       └── tauri-runtime-wry v2.13.0
+      │           └── tauri v2.13.0
+      │               └── lumen v1.0.0 (*)
+      ├── async-executor v1.14.0
+      │   └── zbus v5.19.0 (*)
+      ├── async-lock v3.4.2
+      │   ├── async-process v2.5.0 (*)
+      │   ├── async-signal v0.2.14
+      │   │   └── async-process v2.5.0 (*)
+      │   └── zbus v5.19.0 (*)
+      ├── event-listener v5.4.2
+      │   ├── async-broadcast v0.7.2 (*)
+      │   ├── async-lock v3.4.2 (*)
+      │   ├── async-process v2.5.0 (*)
+      │   ├── event-listener-strategy v0.5.4
+      │   │   ├── async-broadcast v0.7.2 (*)
+      │   │   ├── async-channel v2.5.0 (*)
+      │   │   └── async-lock v3.4.2 (*)
+      │   └── zbus v5.19.0 (*)
+      ├── event-listener-strategy v0.5.4 (*)
+      ├── futures-lite v2.6.1
+      │   ├── async-executor v1.14.0 (*)
+      │   ├── async-io v2.6.0
+      │   │   ├── async-process v2.5.0 (*)
+      │   │   ├── async-signal v0.2.14 (*)
+      │   │   └── zbus v5.19.0 (*)
+      │   ├── async-process v2.5.0 (*)
+      │   ├── blocking v1.7.0 (*)
+      │   └── zbus v5.19.0 (*)
+      ├── futures-util v0.3.34
+      │   ├── futures-executor v0.3.34
+      │   │   └── glib v0.22.11
+      │   │       ├── atk v0.19.0
+      │   │       │   └── gtk v0.19.0
+      │   │       │       ├── libappindicator v0.10.0
+      │   │       │       │   └── tray-icon v0.27.0
+      │   │       │       │       └── tauri v2.13.0 (*)
+      │   │       │       ├── muda v0.22.0
+      │   │       │       │   ├── tauri v2.13.0 (*)
+      │   │       │       │   └── tray-icon v0.27.0 (*)
+      │   │       │       ├── tao v0.38.0 (*)
+      │   │       │       ├── tauri v2.13.0 (*)
+      │   │       │       ├── tauri-runtime v2.13.0
+      │   │       │       │   ├── tauri v2.13.0 (*)
+      │   │       │       │   └── tauri-runtime-wry v2.13.0 (*)
+      │   │       │       ├── tauri-runtime-wry v2.13.0 (*)
+      │   │       │       ├── webkit2gtk v3.0.0
+      │   │       │       │   ├── tauri v2.13.0 (*)
+      │   │       │       │   ├── tauri-runtime v2.13.0 (*)
+      │   │       │       │   ├── tauri-runtime-wry v2.13.0 (*)
+      │   │       │       │   └── wry v0.58.2
+      │   │       │       │       └── tauri-runtime-wry v2.13.0 (*)
+      │   │       │       └── wry v0.58.2 (*)
+      │   │       ├── cairo-rs v0.22.11
+      │   │       │   ├── gdk v0.19.0
+      │   │       │   │   ├── gdkx11 v0.19.0
+      │   │       │   │   │   └── wry v0.58.2 (*)
+      │   │       │   │   ├── gtk v0.19.0 (*)
+      │   │       │   │   └── webkit2gtk v3.0.0 (*)
+      │   │       │   ├── gtk v0.19.0 (*)
+      │   │       │   └── webkit2gtk v3.0.0 (*)
+      │   │       ├── gdk v0.19.0 (*)
+      │   │       ├── gdk-pixbuf v0.22.11
+      │   │       │   ├── gdk v0.19.0 (*)
+      │   │       │   └── gtk v0.19.0 (*)
+      │   │       ├── gdkx11 v0.19.0 (*)
+      │   │       ├── gio v0.22.11
+      │   │       │   ├── gdk v0.19.0 (*)
+      │   │       │   ├── gdk-pixbuf v0.22.11 (*)
+      │   │       │   ├── gdkx11 v0.19.0 (*)
+      │   │       │   ├── gtk v0.19.0 (*)
+      │   │       │   ├── pango v0.22.9
+      │   │       │   │   ├── gdk v0.19.0 (*)
+      │   │       │   │   └── gtk v0.19.0 (*)
+      │   │       │   ├── soup3 v0.9.0
+      │   │       │   │   ├── webkit2gtk v3.0.0 (*)
+      │   │       │   │   └── wry v0.58.2 (*)
+      │   │       │   └── webkit2gtk v3.0.0 (*)
+      │   │       ├── gtk v0.19.0 (*)
+      │   │       ├── javascriptcore-rs v2.0.0
+      │   │       │   ├── webkit2gtk v3.0.0 (*)
+      │   │       │   └── wry v0.58.2 (*)
+      │   │       ├── pango v0.22.9 (*)
+      │   │       ├── soup3 v0.9.0 (*)
+      │   │       └── webkit2gtk v3.0.0 (*)
+      │   ├── gio v0.22.11 (*)
+      │   ├── glib v0.22.11 (*)
+      │   ├── hyper-util v0.1.21
+      │   │   └── reqwest v0.13.5
+      │   │       └── tauri v2.13.0 (*)
+      │   ├── js-sys v0.3.107
+      │   │   ├── chrono v0.4.45
+      │   │   │   ├── lumen v1.0.0 (*)
+      │   │   │   ├── lumen-core v1.0.0
+      │   │   │   │   └── lumen v1.0.0 (*)
+      │   │   │   ├── lumen-prayer v1.0.0
+      │   │   │   │   └── lumen v1.0.0 (*)
+      │   │   │   ├── lumen-storage v1.0.0
+      │   │   │   │   └── lumen v1.0.0 (*)
+      │   │   │   ├── lumen-sync v1.0.0 (*)
+      │   │   │   └── lumen-windows v1.0.0
+      │   │   │       └── lumen v1.0.0 (*)
+      │   │   ├── iana-time-zone v0.1.65
+      │   │   │   └── chrono v0.4.45 (*)
+      │   │   ├── reqwest v0.13.5 (*)
+      │   │   ├── softbuffer v0.4.8
+      │   │   │   └── tauri-runtime-wry v2.13.0 (*)
+      │   │   ├── wasm-bindgen-futures v0.4.80
+      │   │   │   ├── reqwest v0.13.5 (*)
+      │   │   │   └── wasm-streams v0.5.0
+      │   │   │       └── reqwest v0.13.5 (*)
+      │   │   ├── wasm-streams v0.5.0 (*)
+      │   │   ├── web-sys v0.3.107
+      │   │   │   ├── reqwest v0.13.5 (*)
+      │   │   │   ├── softbuffer v0.4.8 (*)
+      │   │   │   └── wasm-streams v0.5.0 (*)
+      │   │   └── web-time v1.1.0
+      │   │       └── cfb v0.14.0
+      │   │           └── infer v0.22.0
+      │   │               └── tauri-utils v2.11.0
+      │   │                   ├── tauri v2.13.0 (*)
+      │   │                   ├── tauri-build v2.8.0
+      │   │                   │   ├── (build) lumen v1.0.0 (*)
+      │   │                   │   └── (build) tauri v2.13.0 (*)
+      │   │                   ├── tauri-codegen v2.8.0
+      │   │                   │   └── tauri-macros v2.8.0
+      │   │                   │       └── tauri v2.13.0 (*)
+      │   │                   ├── tauri-macros v2.8.0 (*)
+      │   │                   ├── tauri-runtime v2.13.0 (*)
+      │   │                   └── tauri-runtime-wry v2.13.0 (*)
+      │   ├── reqwest v0.13.5 (*)
+      │   ├── secret-service v5.2.0 (*)
+      │   ├── tower v0.5.3
+      │   │   ├── reqwest v0.13.5 (*)
+      │   │   └── tower-http v0.6.11
+      │   │       └── reqwest v0.13.5 (*)
+      │   ├── tower-http v0.6.11 (*)
+      │   └── wasm-streams v0.5.0 (*)
+      ├── gio v0.22.11 (*)
+      ├── http-body-util v0.1.5
+      │   └── reqwest v0.13.5 (*)
+advisories FAILED, bans ok, sources ok
+      ├── hyper v1.13.0
+      │   ├── hyper-util v0.1.21 (*)
+      │   └── reqwest v0.13.5 (*)
+      ├── hyper-util v0.1.21 (*)
+      ├── ordered-stream v0.2.0
+      │   └── zbus v5.19.0 (*)
+      ├── polling v3.11.0
+      │   └── async-io v2.6.0 (*)
+      ├── reqwest v0.13.5 (*)
+      ├── tokio v1.54.1
+      │   ├── hyper v1.13.0 (*)
+      │   ├── hyper-util v0.1.21 (*)
+      │   ├── lumen v1.0.0 (*)
+      │   ├── reqwest v0.13.5 (*)
+      │   ├── tauri v2.13.0 (*)
+      │   ├── tokio-util v0.7.20
+      │   │   └── reqwest v0.13.5 (*)
+      │   ├── tower v0.5.3 (*)
+      │   └── wasm-bindgen-futures v0.4.80 (*)
+      ├── tokio-util v0.7.20 (*)
+      ├── tower v0.5.3 (*)
+      ├── tower-http v0.6.11 (*)
+      └── tracing v0.1.44
+          ├── hyper-util v0.1.21 (*)
+          ├── softbuffer v0.4.8 (*)
+          └── zbus v5.19.0 (*)
+
