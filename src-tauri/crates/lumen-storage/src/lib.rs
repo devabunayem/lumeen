@@ -1808,9 +1808,7 @@ mod tests {
     #[test]
     fn fires_lead_snooze_and_mandatory_exact_time_reminders() {
         let repo = StorageRepo::open_in_memory().expect("db");
-        let target = DateTime::parse_from_rfc3339("2026-11-26T20:00:00Z")
-            .expect("target")
-            .with_timezone(&Utc);
+        let target = Utc::now() + Duration::days(1);
         let list = repo
             .add_reminder("Evening Meeting", &target.to_rfc3339(), 10)
             .expect("add reminder");
