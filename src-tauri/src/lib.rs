@@ -1,10 +1,3 @@
-use std::collections::HashMap;
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-
 use chrono::{DateTime, Local, Utc};
 use lumen_core::calendar_parser::{ParsedQuickAdd, parse_quick_add};
 use lumen_core::focus_engine::{FocusConfig, FocusEngine, FocusFlowState, PrayerArrivalMode};
@@ -61,6 +54,12 @@ use lumen_windows::{
     write_clipboard_png_bytes, write_clipboard_text,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{
@@ -3483,9 +3482,7 @@ pub fn run() {
                     }
                 });
 
-            if let Some(icon) = app.default_window_icon().cloned() {
-                tray_builder = tray_builder.icon(icon);
-            }
+            tray_builder = tray_builder.icon(tauri::include_image!("icons/32x32.png"));
             let tray_icon = tray_builder.build(app)?;
             if let Some(st) = app.try_state::<AppState>()
                 && let Ok(mut guard) = st.tray_handles.lock()

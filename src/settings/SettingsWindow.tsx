@@ -2326,9 +2326,11 @@ export function SettingsWindow({
             <div className="space-y-6" data-testid="settings-about-section">
               <AppleGroup title="About Lumen">
                 <div className="space-y-3 p-6 text-center">
-                  <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0a84ff] to-[#bf5af2] text-3xl font-black text-white shadow-lg">
-                    L
-                  </div>
+                  <img
+                    src="/lumeen-logo.png"
+                    alt="Lumeen"
+                    className="mx-auto h-16 w-16 rounded-2xl shadow-lg"
+                  />
                   <h2 className="m-0 text-lg font-bold text-white">Lumen for Windows</h2>
                   <p className="mx-auto m-0 max-w-sm text-xs text-[#8e8e93]">
                     Free, open-source Dynamic Island engineered for Windows 10 & 11 with native DWM

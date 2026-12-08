@@ -57,12 +57,12 @@ winget install Etarnity.Lumen
 
 Or download prebuilt **Windows 10 / 11 (x64)** binaries directly from **[GitHub Releases](https://github.com/devabunayem/lumeen/releases/latest)**:
 
-| Package | Best For | Direct Download |
-| --- | --- | --- |
-| **Windows Installer (`*-setup.exe`)** | Standard installation & Start Menu shortcut | [Download `Lumen_1.0.0_x64-setup.exe`](https://github.com/devabunayem/lumeen/releases/latest/download/Lumen_1.0.0_x64-setup.exe) |
-| **Portable Executable (`lumen.exe`)** | Double-click & run immediately without installing | [Download `lumen.exe`](https://github.com/devabunayem/lumeen/releases/latest/download/lumen.exe) |
-| **Portable Archive (`.zip`)** | Compressed standalone portable download | [Download `Lumen-portable-x64.zip`](https://github.com/devabunayem/lumeen/releases/latest/download/Lumen-portable-x64.zip) |
-| **Checksums & MSI** | Enterprise `.msi` installer & `SHA256SUMS.txt` | [Browse All Release Assets](https://github.com/devabunayem/lumeen/releases/latest) |
+| Package                               | Best For                                          | Direct Download                                                                                                                  |
+| ------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Windows Installer (`*-setup.exe`)** | Standard installation & Start Menu shortcut       | [Download `Lumen_1.0.0_x64-setup.exe`](https://github.com/devabunayem/lumeen/releases/latest/download/Lumen_1.0.0_x64-setup.exe) |
+| **Portable Executable (`lumen.exe`)** | Double-click & run immediately without installing | [Download `lumen.exe`](https://github.com/devabunayem/lumeen/releases/latest/download/lumen.exe)                                 |
+| **Portable Archive (`.zip`)**         | Compressed standalone portable download           | [Download `Lumen-portable-x64.zip`](https://github.com/devabunayem/lumeen/releases/latest/download/Lumen-portable-x64.zip)       |
+| **Checksums & MSI**                   | Enterprise `.msi` installer & `SHA256SUMS.txt`    | [Browse All Release Assets](https://github.com/devabunayem/lumeen/releases/latest)                                               |
 
 > **SmartScreen & Checksums:** Requires Microsoft Edge WebView2 Runtime (pre-installed on Windows 11 and modern Windows 10). Every GitHub Release ships with `SHA256SUMS.txt` (`certutil -hashfile Lumen_1.0.0_x64-setup.exe SHA256`) so you can verify integrity before running.
 
@@ -70,16 +70,16 @@ Or download prebuilt **Windows 10 / 11 (x64)** binaries directly from **[GitHub 
 
 ## Why Lumeen vs Other Notch Apps?
 
-| Capability | **Lumeen (Windows 10 & 11)** | **Mac Notch Apps** *(Boring Notch, Alcove, DynamicLake)* | **Freemium Store Clones** *(Notchify, Island)* | **NabyScape / Windhawk** |
-| --- | --- | --- | --- | --- |
-| **Pricing & License** | **100% Free Forever · MIT Open Source** | Paid ($5–$25) or Mac-only | Freemium / Paid unlock | Free / FOSS or Shell Mod |
-| **Windows 10 & 11 Native** | **Yes (Rust + Tauri v2 + Win32)** | macOS only | Yes | Yes |
-| **Click-Through Safety** | **60 Hz `WS_EX_TRANSPARENT`** | macOS menu bar | Varies | Explorer DLL hook (Windhawk) |
-| **Zero Telemetry & Local SQLite** | **100% Local-First · OTP Masking** | Varies | Closed-source | Local |
-| **Media & Audio Sync** | **SMTC (Spotify, Chrome, Edge) + VLC/mpv** | macOS Now Playing | Media + Lyrics | Media |
-| **Calendar, Tasks & Focus** | **Unified Calendar Hub + Pomodoro + Blocker** | Paid/partial | Partial | Basic / external |
-| **Offline Prayer & Day Arc** | **Built-in Rust `lumen-prayer` + Qibla + Tasbih** | Not included | Not included | Not included |
-| **Open Collaboration & SDK** | **Sandboxed Plugin SDK + PRs Welcome** | Mostly closed | Closed | Source edits |
+| Capability                        | **Lumeen (Windows 10 & 11)**                      | **Mac Notch Apps** _(Boring Notch, Alcove, DynamicLake)_ | **Freemium Store Clones** _(Notchify, Island)_ | **NabyScape / Windhawk**     |
+| --------------------------------- | ------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------- | ---------------------------- |
+| **Pricing & License**             | **100% Free Forever · MIT Open Source**           | Paid ($5–$25) or Mac-only                                | Freemium / Paid unlock                         | Free / FOSS or Shell Mod     |
+| **Windows 10 & 11 Native**        | **Yes (Rust + Tauri v2 + Win32)**                 | macOS only                                               | Yes                                            | Yes                          |
+| **Click-Through Safety**          | **60 Hz `WS_EX_TRANSPARENT`**                     | macOS menu bar                                           | Varies                                         | Explorer DLL hook (Windhawk) |
+| **Zero Telemetry & Local SQLite** | **100% Local-First · OTP Masking**                | Varies                                                   | Closed-source                                  | Local                        |
+| **Media & Audio Sync**            | **SMTC (Spotify, Chrome, Edge) + VLC/mpv**        | macOS Now Playing                                        | Media + Lyrics                                 | Media                        |
+| **Calendar, Tasks & Focus**       | **Unified Calendar Hub + Pomodoro + Blocker**     | Paid/partial                                             | Partial                                        | Basic / external             |
+| **Offline Prayer & Day Arc**      | **Built-in Rust `lumen-prayer` + Qibla + Tasbih** | Not included                                             | Not included                                   | Not included                 |
+| **Open Collaboration & SDK**      | **Sandboxed Plugin SDK + PRs Welcome**            | Mostly closed                                            | Closed                                         | Source edits                 |
 
 ---
 
@@ -102,12 +102,12 @@ Or download prebuilt **Windows 10 / 11 (x64)** binaries directly from **[GitHub 
 
 ## Features (3 Built-In Notch Pages)
 
-| Page / Module | Highlights |
-| --- | --- |
-| **Page 1 · Home** | Live SMTC (Spotify, browsers) & VLC/mpv media controls, album-art beat glow, offline `lumen-prayer` Waqt Timeline & solar/moon arc, `WaterCard` hydration tracker, Pomodoro/stopwatch pills, and OTP-masked clipboard badge |
-| **Page 2 · Calendar Hub** | Unified Month/Week calendar, inline Quick-Add (`Ctrl+N`), natural English/Banglish parsing, drag-and-drop scheduling, `ICS`/Google/Microsoft Calendar sync, meeting join buttons, and `25/5/15` Focus Flow timer |
-| **Page 3 · System & Shelf** | Local File Shelf (`50` items max, native picker + OS drag-and-drop), `1 Hz` visibility-gated CPU/RAM/GPU/Network sparklines, searchable Clipboard history (`30s` auto-wiped secrets), and sandboxed Plugin SDK slots |
-| **Win32 Click-Through & HUDs** | 60 Hz `WS_EX_TRANSPARENT` hit-testing outside pill bounds, fullscreen game/movie auto-hide, `WDA_EXCLUDEFROMCAPTURE` screen-share hiding, and 64 px System HUDs (Volume, Brightness, Caps Lock, Battery, Bluetooth, DND) |
+| Page / Module                  | Highlights                                                                                                                                                                                                                  |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Page 1 · Home**              | Live SMTC (Spotify, browsers) & VLC/mpv media controls, album-art beat glow, offline `lumen-prayer` Waqt Timeline & solar/moon arc, `WaterCard` hydration tracker, Pomodoro/stopwatch pills, and OTP-masked clipboard badge |
+| **Page 2 · Calendar Hub**      | Unified Month/Week calendar, inline Quick-Add (`Ctrl+N`), natural English/Banglish parsing, drag-and-drop scheduling, `ICS`/Google/Microsoft Calendar sync, meeting join buttons, and `25/5/15` Focus Flow timer            |
+| **Page 3 · System & Shelf**    | Local File Shelf (`50` items max, native picker + OS drag-and-drop), `1 Hz` visibility-gated CPU/RAM/GPU/Network sparklines, searchable Clipboard history (`30s` auto-wiped secrets), and sandboxed Plugin SDK slots        |
+| **Win32 Click-Through & HUDs** | 60 Hz `WS_EX_TRANSPARENT` hit-testing outside pill bounds, fullscreen game/movie auto-hide, `WDA_EXCLUDEFROMCAPTURE` screen-share hiding, and 64 px System HUDs (Volume, Brightness, Caps Lock, Battery, Bluetooth, DND)    |
 
 ---
 
@@ -142,6 +142,7 @@ lumen/
 ## Getting Started & Open Collaboration
 
 ### Prerequisites
+
 - Windows 10 (1809+) or Windows 11 (x64 / ARM64)
 - [Rust](https://www.rust-lang.org/tools/install) (`rustfmt` & `clippy`), [Node.js](https://nodejs.org/) 20+, [pnpm](https://pnpm.io/)
 - Visual Studio C++ Build Tools & Microsoft Edge WebView2 Runtime
@@ -171,12 +172,12 @@ cargo test --manifest-path src-tauri/Cargo.toml --workspace
 
 ## Delivery Roadmap
 
-| Phase | Milestone | Status |
-| --- | --- | --- |
-| **Phase 0–3** | Rust + Tauri v2 core, 60 Hz click-through, SMTC media, SQLite, Offline Prayer Times | ✅ Done |
+| Phase         | Milestone                                                                                      | Status  |
+| ------------- | ---------------------------------------------------------------------------------------------- | ------- |
+| **Phase 0–3** | Rust + Tauri v2 core, 60 Hz click-through, SMTC media, SQLite, Offline Prayer Times            | ✅ Done |
 | **Phase 4–6** | Pomodoro timer, File Shelf, System HUDs, Privacy Notifications, Multi-monitor DPI, Bangla i18n | ✅ Done |
-| **Phase 7** | Third-party Plugin SDK, MSI/NSIS installers (`v1.0.0`), Winget & Scoop | ✅ Done |
-| **Phase 8** | Ask (BYO-key AI), Weather, Calendar Sync, Clipboard & System Stats | ✅ Done |
+| **Phase 7**   | Third-party Plugin SDK, MSI/NSIS installers (`v1.0.0`), Winget & Scoop                         | ✅ Done |
+| **Phase 8**   | Ask (BYO-key AI), Weather, Calendar Sync, Clipboard & System Stats                             | ✅ Done |
 
 ---
 

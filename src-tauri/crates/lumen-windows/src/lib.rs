@@ -1253,14 +1253,11 @@ mod win32 {
             CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
             CoUninitialize,
         };
-        use windows::Win32::System::Variant::VARIANT;
         use windows::Win32::UI::Accessibility::{
             CUIAutomation, IUIAutomation, IUIAutomationInvokePattern, IUIAutomationTogglePattern,
             ToggleState_On, TreeScope_Children, TreeScope_Descendants, UIA_ButtonControlTypeId,
-            UIA_ClassNamePropertyId, UIA_ControlTypePropertyId, UIA_InvokePatternId,
-            UIA_TogglePatternId,
+            UIA_InvokePatternId, UIA_TogglePatternId,
         };
-        use windows::core::BSTR;
 
         std::thread::Builder::new()
             .name("lumen-uia-toggle".into())
@@ -1272,18 +1269,13 @@ mod win32 {
                 let mut toggled_to: Option<bool> = None;
                 if let Ok(uia) = uia_res {
                     send_win_chord(chord_vk);
-                    let cond_var = VARIANT::from(UIA_ButtonControlTypeId.0);
-                    let shell_class_var = VARIANT::from(BSTR::from("Windows.UI.Core.CoreWindow"));
-                    if let (Ok(btn_cond), Ok(shell_cond)) = (
-                        uia.CreatePropertyCondition(UIA_ControlTypePropertyId, &cond_var),
-                        uia.CreatePropertyCondition(UIA_ClassNamePropertyId, &shell_class_var),
-                    ) {
+                    if let Ok(true_cond) = uia.CreateTrueCondition() {
                         for _attempt in 0..16 {
                             std::thread::sleep(std::time::Duration::from_millis(30));
                             let Ok(root) = uia.GetRootElement() else {
                                 continue;
                             };
-                            let Ok(shell_wins) = root.FindAll(TreeScope_Children, &shell_cond)
+                            let Ok(shell_wins) = root.FindAll(TreeScope_Children, &true_cond)
                             else {
                                 continue;
                             };
@@ -1293,7 +1285,14 @@ mod win32 {
                                 let Ok(shell_win) = shell_wins.GetElement(w_idx) else {
                                     continue;
                                 };
-                                let Ok(arr) = shell_win.FindAll(TreeScope_Descendants, &btn_cond)
+                                let cls = shell_win
+                                    .CurrentClassName()
+                                    .map(|b| String::from_utf16_lossy(&b))
+                                    .unwrap_or_default();
+                                if cls != "Windows.UI.Core.CoreWindow" {
+                                    continue;
+                                }
+                                let Ok(arr) = shell_win.FindAll(TreeScope_Descendants, &true_cond)
                                 else {
                                     continue;
                                 };
@@ -1302,13 +1301,17 @@ mod win32 {
                                     let Ok(el) = arr.GetElement(i) else {
                                         continue;
                                     };
+                                    if el.CurrentControlType().ok() != Some(UIA_ButtonControlTypeId)
+                                    {
+                                        continue;
+                                    }
                                     let name = el
                                         .CurrentName()
-                                        .map(|b| b.to_string().to_lowercase())
+                                        .map(|b| String::from_utf16_lossy(&b).to_lowercase())
                                         .unwrap_or_default();
                                     let auto_id = el
                                         .CurrentAutomationId()
-                                        .map(|b| b.to_string().to_lowercase())
+                                        .map(|b| String::from_utf16_lossy(&b).to_lowercase())
                                         .unwrap_or_default();
                                     let is_match = match_names.iter().any(|needle| {
                                         let n = needle.to_lowercase();
@@ -2308,10 +2311,10 @@ mod win32 {
         let locator = Geolocator::new().map_err(|e| format!("Geolocator init failed: {e}"))?;
         let _ = locator.SetDesiredAccuracy(PositionAccuracy::Default);
         let max_age = TimeSpan {
-            Duration: 10 * 60 * 10_000_000,
+            duration: 10 * 60 * 10_000_000,
         };
         let timeout = TimeSpan {
-            Duration: 5 * 10_000_000,
+            duration: 5 * 10_000_000,
         };
         let pos = locator
             .GetGeopositionAsyncWithAgeAndTimeout(max_age, timeout)
