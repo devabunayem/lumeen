@@ -7,7 +7,7 @@ description = "Privacy-first Windows notification pipeline and filters for Lumen
 
 [dependencies]
 base64 = "0.23"
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde.workspace = true
 
 [target.'cfg(windows)'.dependencies]
